@@ -299,6 +299,81 @@ const LOGIC_PROPOSITIONS = ["참 (T)", "거짓 (F)", "동치 (≡)", "명제 (P�
 const CHOICES_TEXT = ["①", "②", "③", "④", "⑤"];
 
 // ============================================================================
+// 2.5 RANKING & LEADERBOARD MANAGER
+// ============================================================================
+class RankingManager {
+  constructor() {
+    this.storageKey = 'LEET_BOSS_RANKINGS_V1';
+    this.defaultRankings = [
+      { id: 'def1', name: '리트만점고양이', timeSecs: 74.28, timeStr: '01:14.28', diff: '불수능', parries: 18, date: '2026.11.20' },
+      { id: 'def2', name: '로스쿨수석냥', timeSecs: 89.54, timeStr: '01:29.54', diff: '불수능', parries: 15, date: '2026.11.22' },
+      { id: 'def3', name: '각성한수험생', timeSecs: 105.10, timeStr: '01:45.10', diff: '보통', parries: 12, date: '2026.11.24' },
+      { id: 'def4', name: '오답노트장인', timeSecs: 122.85, timeStr: '02:02.85', diff: '보통', parries: 10, date: '2026.11.25' },
+      { id: 'def5', name: '벼락치기마스터', timeSecs: 148.40, timeStr: '02:28.40', diff: '보통', parries: 8, date: '2026.11.26' }
+    ];
+  }
+
+  getRankings() {
+    try {
+      const data = localStorage.getItem(this.storageKey);
+      if (!data) {
+        this.saveRankings(this.defaultRankings);
+        return [...this.defaultRankings];
+      }
+      const parsed = JSON.parse(data);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+      return [...this.defaultRankings];
+    } catch (e) {
+      return [...this.defaultRankings];
+    }
+  }
+
+  saveRankings(list) {
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(list));
+    } catch (e) {
+      console.warn("Could not save rankings to localStorage", e);
+    }
+  }
+
+  addScore(name, timeSecs, diff, parries) {
+    const list = this.getRankings();
+    const mins = Math.floor(timeSecs / 60);
+    const secs = Math.floor(timeSecs % 60);
+    const ms = Math.floor((timeSecs % 1) * 100);
+    const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
+
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}.${(now.getMonth()+1).toString().padStart(2,'0')}.${now.getDate().toString().padStart(2,'0')}`;
+
+    const newEntry = {
+      id: 'entry_' + Date.now(),
+      name: (name || '열혈수험생').trim().slice(0, 10),
+      timeSecs: parseFloat(timeSecs.toFixed(2)),
+      timeStr,
+      diff: diff === 'HARD' ? '불수능' : '보통',
+      parries: parries || 0,
+      date: dateStr
+    };
+
+    list.push(newEntry);
+    list.sort((a, b) => a.timeSecs - b.timeSecs);
+    const trimmed = list.slice(0, 20);
+    this.saveRankings(trimmed);
+
+    const rank = trimmed.findIndex(e => e.id === newEntry.id) + 1;
+    return { rank, entry: newEntry };
+  }
+
+  reset() {
+    this.saveRankings(this.defaultRankings);
+    return [...this.defaultRankings];
+  }
+}
+
+// ============================================================================
 // 3. MAIN GAME CONTROLLER & CANVAS
 // ============================================================================
 class BossGame {
@@ -335,6 +410,11 @@ class BossGame {
     this.stats = { parries: 0 };
     this.screenShake = 0;
     this.time = 0;
+
+    // Leaderboard & Clear Time Management
+    this.rankingManager = new RankingManager();
+    this.lastVictoryTimeSecs = 0;
+    this.isVictoryRegistered = false;
 
     // Dynamic Camera Zoom & Focus System (보스 줌인 및 드라마틱 컷신 전환)
     this.cameraZoom = 1.0;
@@ -564,6 +644,49 @@ class BossGame {
       });
     }
 
+    // Leaderboard (명예의 전당 랭킹) Button on Main Menu
+    const rankingBtn = document.getElementById('menu-btn-ranking');
+    if (rankingBtn) {
+      rankingBtn.addEventListener('click', () => {
+        this.openLeaderboard();
+      });
+    }
+
+    // Leaderboard Close Button
+    const lbCloseBtn = document.getElementById('leaderboard-close-btn');
+    if (lbCloseBtn) {
+      lbCloseBtn.addEventListener('click', () => {
+        document.getElementById('leaderboard-modal').style.display = 'none';
+      });
+    }
+
+    // Leaderboard Reset Button
+    const resetRankingsBtn = document.getElementById('btn-reset-rankings');
+    if (resetRankingsBtn) {
+      resetRankingsBtn.addEventListener('click', () => {
+        if (confirm('명예의 전당 기록을 초기화하시겠습니까? (기본 랭킹으로 복구됩니다)')) {
+          this.rankingManager.reset();
+          this.renderLeaderboard();
+        }
+      });
+    }
+
+    // Open Leaderboard from Victory Screen
+    const lbFromVictory = document.getElementById('btn-view-leaderboard-from-victory');
+    if (lbFromVictory) {
+      lbFromVictory.addEventListener('click', () => {
+        this.openLeaderboard();
+      });
+    }
+
+    // Submit Ranking Score from Victory Screen
+    const submitRankBtn = document.getElementById('btn-submit-ranking');
+    if (submitRankBtn) {
+      submitRankBtn.addEventListener('click', () => {
+        this.submitRankingScore();
+      });
+    }
+
     // Return to Main Menu Buttons (Defeat / Victory / Pause)
     document.querySelectorAll('.menu-return-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -592,6 +715,7 @@ class BossGame {
     document.getElementById('defeat-modal').style.display = 'none';
     document.getElementById('victory-modal').style.display = 'none';
     document.getElementById('pause-modal').style.display = 'none';
+    document.getElementById('leaderboard-modal').style.display = 'none';
     document.getElementById('ui-layer').style.display = 'flex';
 
     this.state = 'PLAYING';
@@ -660,6 +784,8 @@ class BossGame {
     document.getElementById('defeat-modal').style.display = 'none';
     document.getElementById('victory-modal').style.display = 'none';
     document.getElementById('pause-modal').style.display = 'none';
+    document.getElementById('leaderboard-modal').style.display = 'none';
+    document.getElementById('leaderboard-modal').style.display = 'none';
     document.getElementById('cutscene-layer').classList.remove('active');
     document.getElementById('main-menu').style.display = 'flex';
   }
@@ -668,6 +794,92 @@ class BossGame {
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  }
+
+  formatPreciseTime(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    const ms = Math.floor((seconds % 1) * 100);
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
+  }
+
+  openLeaderboard(highlightId = null) {
+    this.renderLeaderboard(highlightId);
+    document.getElementById('leaderboard-modal').style.display = 'flex';
+  }
+
+  renderLeaderboard(highlightId = null) {
+    const tbody = document.getElementById('leaderboard-tbody');
+    if (!tbody) return;
+
+    const list = this.rankingManager.getRankings();
+    if (!list || list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="padding: 24px; color: #888;">등록된 기록이 없습니다.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map((entry, index) => {
+      const rank = index + 1;
+      let medalHtml = `${rank}위`;
+      if (rank === 1) medalHtml = `<span class="medal-1">🥇 1위</span>`;
+      else if (rank === 2) medalHtml = `<span class="medal-2">🥈 2위</span>`;
+      else if (rank === 3) medalHtml = `<span class="medal-3">🥉 3위</span>`;
+
+      const diffClass = entry.diff === '불수능' ? 'rank-diff-hard' : 'rank-diff-normal';
+      const isHighlighted = highlightId && entry.id === highlightId;
+      const highlightClass = isHighlighted ? 'row-highlight' : '';
+
+      return `
+        <tr class="${highlightClass}">
+          <td>${medalHtml}</td>
+          <td style="font-weight: 700;">${this.escapeHtml(entry.name)}</td>
+          <td style="font-family: 'Orbitron', monospace; font-weight: 700; color: #00f0ff;">${entry.timeStr}</td>
+          <td class="${diffClass}">${entry.diff}</td>
+          <td>${entry.parries || 0}회</td>
+          <td style="color: #889bb0; font-size: 12px;">${entry.date || '-'}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  submitRankingScore() {
+    if (this.isVictoryRegistered) return;
+
+    const nickInput = document.getElementById('ranking-nickname-input');
+    const nickname = (nickInput && nickInput.value.trim()) ? nickInput.value.trim() : '열혈수험생';
+
+    const result = this.rankingManager.addScore(
+      nickname,
+      this.lastVictoryTimeSecs,
+      this.difficulty,
+      this.stats.parries
+    );
+
+    this.isVictoryRegistered = true;
+    const regBtn = document.getElementById('btn-submit-ranking');
+    const regMsg = document.getElementById('ranking-reg-msg');
+
+    if (regBtn) {
+      regBtn.disabled = true;
+      regBtn.innerText = '✅ 등록 완료!';
+    }
+    if (regMsg) {
+      regMsg.innerText = `🎉 축하합니다! 명예의 전당 ${result.rank}위에 랭크인되었습니다!`;
+      regMsg.style.color = '#69f0ae';
+    }
+
+    setTimeout(() => {
+      this.openLeaderboard(result.entry.id);
+    }, 600);
+  }
+
+  escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   requestFrame() {
@@ -1761,11 +1973,30 @@ class BossGame {
     this.audio.stopBGM();
 
     const elapsedSecs = (Date.now() - this.battleStartTime) / 1000;
+    this.lastVictoryTimeSecs = elapsedSecs;
+    this.isVictoryRegistered = false;
+
     const timeEl = document.getElementById('stat-victory-time');
     const parryEl = document.getElementById('stat-victory-parries');
+    const diffEl = document.getElementById('stat-victory-diff');
 
-    if (timeEl) timeEl.innerText = this.formatTime(elapsedSecs);
+    if (timeEl) timeEl.innerText = this.formatPreciseTime(elapsedSecs);
     if (parryEl) parryEl.innerText = `${this.stats.parries}회`;
+    if (diffEl) {
+      diffEl.innerText = this.difficulty === 'HARD' ? '불수능 (HARD)' : '보통 (NORMAL)';
+      diffEl.style.color = this.difficulty === 'HARD' ? '#ff3d00' : '#69f0ae';
+    }
+
+    // Reset registration form
+    const regBtn = document.getElementById('btn-submit-ranking');
+    const regMsg = document.getElementById('ranking-reg-msg');
+    if (regBtn) {
+      regBtn.disabled = false;
+      regBtn.innerText = '🚀 랭킹 등록';
+    }
+    if (regMsg) {
+      regMsg.innerText = '';
+    }
 
     document.getElementById('victory-modal').style.display = 'flex';
   }

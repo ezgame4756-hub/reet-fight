@@ -110,8 +110,13 @@
 
     <!-- BRAIN ACCEL CUTSCENE (50% HP: DOMAIN EXPANSION) -->
     <div id="brain-accel-cutscene" class="cutscene-stage domain-cutscene">
-      <div class="domain-ambient-glow"></div>
-      <div class="speed-lines"></div>
+      <!-- 회전 없는 깊이감 있는 우주/영역 전개 배경 & 확장형 충격파 링 -->
+      <div class="domain-space-backdrop">
+        <div class="domain-deep-nebula"></div>
+        <div class="domain-shock-ring ring-1"></div>
+        <div class="domain-shock-ring ring-2"></div>
+        <div class="domain-shock-ring ring-3"></div>
+      </div>
 
       <!-- Top Title Zone (절대 겹치지 않는 상단 구역) -->
       <div class="cutscene-top-zone">
@@ -214,6 +219,10 @@
       </button>
       
       <div class="menu-sub-buttons">
+        <button id="menu-btn-ranking" class="menu-btn secondary">
+          <span class="btn-icon">🏆</span>
+          <span class="btn-text">명예의 전당 (랭킹)</span>
+        </button>
         <button id="menu-btn-guide" class="menu-btn secondary">
           <span class="btn-icon">📖</span>
           <span class="btn-text">수험생 가이드</span>
@@ -368,34 +377,88 @@
     </div>
   </div>
 
-  <!-- VICTORY MODAL (수석 합격 리포트) -->
+  <!-- VICTORY MODAL (수석 합격 리포트 & 랭킹 등록) -->
   <div id="victory-modal" class="modal-overlay">
-    <div class="modal-content">
-      <div class="modal-title victory">전국 수석 합격! (VICTORY)</div>
+    <div class="modal-content victory-content">
+      <div class="modal-title victory">🏆 전국 수석 합격! (VICTORY)</div>
       <div class="modal-desc">
         두 개의 악셀(브레인 악셀 + 하트 악셀)을 가동한 최강의 리트냥이를 격파했습니다!<br>
-        당신이야말로 진정한 전국 수석입니다! 🏆
+        당신이야말로 진정한 전국 수석입니다! 🎓
       </div>
 
       <!-- VICTORY STATS REPORT -->
       <div class="stats-box victory-stats" id="victory-stats">
         <div class="stat-item">
           <span class="stat-label">⏱️ 클리어 타임</span>
-          <span class="stat-val" id="stat-victory-time">00:00</span>
+          <span class="stat-val gold" id="stat-victory-time">00:00.00</span>
         </div>
         <div class="stat-item">
           <span class="stat-label">🌟 최종 성적</span>
-          <span class="stat-val gold">전과목 1등급 / LEET 수석</span>
+          <span class="stat-val gold" id="stat-victory-grade">전과목 1등급 / LEET 수석</span>
         </div>
         <div class="stat-item">
           <span class="stat-label">🛡️ 총 패링 횟수</span>
           <span class="stat-val" id="stat-victory-parries">0회</span>
         </div>
+        <div class="stat-item">
+          <span class="stat-label">⚙️ 클리어 난이도</span>
+          <span class="stat-val" id="stat-victory-diff">보통</span>
+        </div>
+      </div>
+
+      <!-- RANKING REGISTRATION FORM (명예의 전당 기록 등록) -->
+      <div class="ranking-register-box" id="ranking-register-box">
+        <div class="reg-title">🏅 명예의 전당(랭킹표)에 클리어 타임 등록하기</div>
+        <div class="reg-form-row">
+          <input type="text" id="ranking-nickname-input" class="ranking-input" placeholder="수험생 닉네임 (최대 10자)" maxlength="10" value="열혈수험생">
+          <button id="btn-submit-ranking" class="modal-btn reg-btn">🚀 랭킹 등록</button>
+        </div>
+        <div id="ranking-reg-msg" class="ranking-reg-msg"></div>
       </div>
 
       <div class="modal-buttons-row">
-        <button class="modal-btn restart-btn">🔄 다시 플레이 (PLAY AGAIN)</button>
+        <button id="btn-view-leaderboard-from-victory" class="modal-btn gold-btn">🏆 랭킹표 확인</button>
+        <button class="modal-btn restart-btn">🔄 다시 플레이 (RETRY)</button>
         <button class="modal-btn menu-return-btn">🏠 메인 메뉴로 (MAIN MENU)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD MODAL (명예의 전당 랭킹표) -->
+  <div id="leaderboard-modal" class="modal-overlay">
+    <div class="modal-content leaderboard-modal-content">
+      <div class="modal-title ranking-title">🏆 전국 수석 명예의 전당</div>
+      <div class="modal-desc">
+        리트 만점자 이진우(브레인 + 하트 악셀)를 격파한 역대 최강 수험생들의 순위표입니다.
+      </div>
+
+      <!-- FILTER & ACTIONS -->
+      <div class="leaderboard-header-row">
+        <span class="leaderboard-badge">TOP 10 명예의 전당</span>
+        <button id="btn-reset-rankings" class="text-link-btn" title="로컬 저장 기록 초기화">기록 초기화</button>
+      </div>
+
+      <!-- RANKING TABLE -->
+      <div class="leaderboard-table-wrap">
+        <table class="leaderboard-table">
+          <thead>
+            <tr>
+              <th style="width: 14%;">순위</th>
+              <th style="width: 26%;">수험생 닉네임</th>
+              <th style="width: 22%;">클리어 타임</th>
+              <th style="width: 14%;">난이도</th>
+              <th style="width: 12%;">패링</th>
+              <th style="width: 12%;">달성일</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-tbody">
+            <!-- Dynamic rows inserted by JavaScript -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="modal-buttons-row">
+        <button id="leaderboard-close-btn" class="modal-btn">닫기 (CLOSE)</button>
       </div>
     </div>
   </div>
