@@ -228,44 +228,97 @@ class SoundEngine {
     osc.stop(t + 1.8);
   }
 
+  playTripleAccelRoar() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const sub = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(340, t);
+    osc1.frequency.exponentialRampToValueAtTime(45, t + 2.2);
+
+    osc2.type = 'square';
+    osc2.frequency.setValueAtTime(180, t);
+    osc2.frequency.exponentialRampToValueAtTime(30, t + 2.2);
+
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(95, t);
+    sub.frequency.exponentialRampToValueAtTime(25, t + 2.2);
+
+    gain.gain.setValueAtTime(0.75, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
+
+    osc1.connect(gain);
+    osc2.connect(gain);
+    sub.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc1.start(t);
+    osc2.start(t);
+    sub.start(t);
+    osc1.stop(t + 2.2);
+    osc2.stop(t + 2.2);
+    sub.stop(t + 2.2);
+  }
+
+  playCameraLaser() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(950, t);
+    osc.frequency.exponentialRampToValueAtTime(180, t + 0.32);
+    gain.gain.setValueAtTime(0.25, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.32);
+  }
+
   // Dynamic BGM Arpeggiator
   startBGM(phase = 1) {
     this.currentPhase = phase;
     if (this.bgmInterval) clearInterval(this.bgmInterval);
 
     let step = 0;
-    const tempo = phase === 1 ? 220 : (phase === 2 ? 170 : 140);
+    const tempo = phase === 1 ? 220 : (phase === 2 ? 170 : (phase === 3 ? 140 : 115));
 
     // Chords and arpeggios per phase
     const p1Notes = [220, 261.63, 329.63, 392.00, 329.63, 261.63, 220, 196]; // A minor analytical
     const p2Notes = [146.83, 220, 293.66, 370, 440, 370, 293.66, 220]; // D minor cybernetic
     const p3Notes = [110, 164.81, 220, 277.18, 329.63, 220, 164.81, 110]; // Fiery Dual Accel A minor / F#
+    const p4Notes = [98, 146.83, 196, 261.63, 311.13, 392, 493.88, 392]; // D minor void hyper trance
 
     this.bgmInterval = setInterval(() => {
       if (!this.ctx || this.isMuted) return;
-      const notes = this.currentPhase === 1 ? p1Notes : (this.currentPhase === 2 ? p2Notes : p3Notes);
+      const notes = this.currentPhase === 1 ? p1Notes : (this.currentPhase === 2 ? p2Notes : (this.currentPhase === 3 ? p3Notes : p4Notes));
       const note = notes[step % notes.length];
       const isKick = step % 4 === 0;
 
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = this.currentPhase === 1 ? 'triangle' : (this.currentPhase === 2 ? 'sawtooth' : 'sawtooth');
+      osc.type = this.currentPhase === 1 ? 'triangle' : 'sawtooth';
       osc.frequency.setValueAtTime(note, this.ctx.currentTime);
-      gain.gain.setValueAtTime(this.currentPhase === 1 ? 0.08 : 0.12, this.ctx.currentTime);
+      gain.gain.setValueAtTime(this.currentPhase === 1 ? 0.08 : (this.currentPhase === 4 ? 0.14 : 0.12), this.ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.18);
       osc.connect(gain);
       gain.connect(this.masterGain);
       osc.start();
       osc.stop(this.ctx.currentTime + 0.18);
 
-      // Bass beat on phase 2 & 3
+      // Bass beat on phase 2, 3 & 4
       if (this.currentPhase >= 2 && isKick) {
         const kickOsc = this.ctx.createOscillator();
         const kickGain = this.ctx.createGain();
         kickOsc.type = 'sine';
-        kickOsc.frequency.setValueAtTime(100, this.ctx.currentTime);
-        kickOsc.frequency.exponentialRampToValueAtTime(30, this.ctx.currentTime + 0.15);
-        kickGain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+        kickOsc.frequency.setValueAtTime(110, this.ctx.currentTime);
+        kickOsc.frequency.exponentialRampToValueAtTime(25, this.ctx.currentTime + 0.15);
+        kickGain.gain.setValueAtTime(this.currentPhase === 4 ? 0.45 : 0.3, this.ctx.currentTime);
         kickGain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.15);
         kickOsc.connect(kickGain);
         kickGain.connect(this.masterGain);
@@ -299,11 +352,14 @@ const LOGIC_PROPOSITIONS = ["참 (T)", "거짓 (F)", "동치 (≡)", "명제 (P�
 const CHOICES_TEXT = ["①", "②", "③", "④", "⑤"];
 
 // ============================================================================
-// 2.5 RANKING & LEADERBOARD MANAGER
+// 2.5 RANKING & LEADERBOARD MANAGER (Supabase Real-time Cloud + Local Fallback)
 // ============================================================================
 class RankingManager {
   constructor() {
     this.storageKey = 'LEET_BOSS_RANKINGS_V1';
+    this.supabaseConfigKey = 'LEET_SUPABASE_CONFIG_V1';
+    this.supabaseClient = null;
+    this.isOnline = false;
     this.defaultRankings = [
       { id: 'def1', name: '리트만점고양이', timeSecs: 74.28, timeStr: '01:14.28', diff: '불수능', parries: 18, date: '2026.11.20' },
       { id: 'def2', name: '로스쿨수석냥', timeSecs: 89.54, timeStr: '01:29.54', diff: '불수능', parries: 15, date: '2026.11.22' },
@@ -311,9 +367,78 @@ class RankingManager {
       { id: 'def4', name: '오답노트장인', timeSecs: 122.85, timeStr: '02:02.85', diff: '보통', parries: 10, date: '2026.11.25' },
       { id: 'def5', name: '벼락치기마스터', timeSecs: 148.40, timeStr: '02:28.40', diff: '보통', parries: 8, date: '2026.11.26' }
     ];
+    this.initSupabase();
   }
 
-  getRankings() {
+  getSupabaseConfig() {
+    let url = '';
+    let anonKey = '';
+    if (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.url) {
+      url = window.SUPABASE_CONFIG.url;
+      anonKey = window.SUPABASE_CONFIG.anonKey || '';
+    }
+    try {
+      const stored = localStorage.getItem(this.supabaseConfigKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.url) url = parsed.url;
+        if (parsed.anonKey) anonKey = parsed.anonKey;
+      }
+    } catch (e) {}
+    return { url, anonKey };
+  }
+
+  saveSupabaseConfig(url, anonKey) {
+    try {
+      if (!url && !anonKey) {
+        localStorage.removeItem(this.supabaseConfigKey);
+      } else {
+        localStorage.setItem(this.supabaseConfigKey, JSON.stringify({ url, anonKey }));
+      }
+    } catch (e) {}
+    return this.initSupabase();
+  }
+
+  initSupabase() {
+    const config = this.getSupabaseConfig();
+    if (config.url && config.anonKey && window.supabase && typeof window.supabase.createClient === 'function') {
+      try {
+        this.supabaseClient = window.supabase.createClient(config.url.trim(), config.anonKey.trim());
+        this.isOnline = true;
+        return true;
+      } catch (e) {
+        console.warn('Supabase initialization error:', e);
+        this.supabaseClient = null;
+        this.isOnline = false;
+        return false;
+      }
+    } else {
+      this.supabaseClient = null;
+      this.isOnline = false;
+      return false;
+    }
+  }
+
+  async testConnection(url, anonKey) {
+    if (!url || !anonKey) {
+      return { success: false, message: 'URL과 Anon Key를 모두 입력해주세요.' };
+    }
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      return { success: false, message: 'Supabase 라이브러리를 불러오지 못했습니다. 네트워크 연결을 확인하세요.' };
+    }
+    try {
+      const client = window.supabase.createClient(url.trim(), anonKey.trim());
+      const { data, error } = await client.from('leet_rankings').select('id').limit(1);
+      if (error) {
+        return { success: false, message: `DB 오류: ${error.message} (supabase_setup.sql 쿼리를 실행했는지 확인하세요)` };
+      }
+      return { success: true };
+    } catch (err) {
+      return { success: false, message: `연결 실패: ${err.message || err}` };
+    }
+  }
+
+  getLocalRankings() {
     try {
       const data = localStorage.getItem(this.storageKey);
       if (!data) {
@@ -338,8 +463,41 @@ class RankingManager {
     }
   }
 
-  addScore(name, timeSecs, diff, parries) {
-    const list = this.getRankings();
+  async getRankings() {
+    if (this.supabaseClient) {
+      try {
+        const { data, error } = await this.supabaseClient
+          .from('leet_rankings')
+          .select('*')
+          .order('time_secs', { ascending: true })
+          .limit(20);
+
+        if (!error && Array.isArray(data)) {
+          this.isOnline = true;
+          if (data.length > 0) {
+            return data.map(item => ({
+              id: item.id,
+              name: item.name,
+              timeSecs: parseFloat(item.time_secs),
+              timeStr: item.time_str,
+              diff: item.difficulty,
+              parries: item.parries || 0,
+              date: item.created_at ? new Date(item.created_at).toISOString().slice(0, 10).replace(/-/g, '.') : '-'
+            }));
+          }
+        } else if (error) {
+          console.warn("Supabase query error:", error);
+          this.isOnline = false;
+        }
+      } catch (e) {
+        console.warn("Supabase fetch failed, fallback to local:", e);
+        this.isOnline = false;
+      }
+    }
+    return this.getLocalRankings();
+  }
+
+  async addScore(name, timeSecs, diff, parries) {
     const mins = Math.floor(timeSecs / 60);
     const secs = Math.floor(timeSecs % 60);
     const ms = Math.floor((timeSecs % 1) * 100);
@@ -347,24 +505,67 @@ class RankingManager {
 
     const now = new Date();
     const dateStr = `${now.getFullYear()}.${(now.getMonth()+1).toString().padStart(2,'0')}.${now.getDate().toString().padStart(2,'0')}`;
+    const cleanName = (name || '열혈수험생').trim().slice(0, 10);
+    const diffStr = diff === 'HARD' ? '불수능' : '보통';
+    const parryCount = parries || 0;
 
-    const newEntry = {
-      id: 'entry_' + Date.now(),
-      name: (name || '열혈수험생').trim().slice(0, 10),
+    // 1. Always save to local storage as fallback/cache
+    const localList = this.getLocalRankings();
+    const localEntry = {
+      id: 'local_' + Date.now(),
+      name: cleanName,
       timeSecs: parseFloat(timeSecs.toFixed(2)),
       timeStr,
-      diff: diff === 'HARD' ? '불수능' : '보통',
-      parries: parries || 0,
+      diff: diffStr,
+      parries: parryCount,
       date: dateStr
     };
+    localList.push(localEntry);
+    localList.sort((a, b) => a.timeSecs - b.timeSecs);
+    const trimmedLocal = localList.slice(0, 20);
+    this.saveRankings(trimmedLocal);
+    const localRank = trimmedLocal.findIndex(e => e.id === localEntry.id) + 1;
 
-    list.push(newEntry);
-    list.sort((a, b) => a.timeSecs - b.timeSecs);
-    const trimmed = list.slice(0, 20);
-    this.saveRankings(trimmed);
+    // 2. If Supabase is connected, insert to remote DB
+    if (this.supabaseClient) {
+      try {
+        const { data, error } = await this.supabaseClient
+          .from('leet_rankings')
+          .insert([{
+            name: cleanName,
+            time_secs: parseFloat(timeSecs.toFixed(2)),
+            time_str: timeStr,
+            difficulty: diffStr,
+            parries: parryCount
+          }])
+          .select();
 
-    const rank = trimmed.findIndex(e => e.id === newEntry.id) + 1;
-    return { rank, entry: newEntry };
+        if (!error && data && data.length > 0) {
+          const inserted = data[0];
+          this.isOnline = true;
+          const all = await this.getRankings();
+          const globalRank = all.findIndex(e => e.id === inserted.id) + 1;
+          return {
+            rank: globalRank > 0 ? globalRank : 1,
+            entry: {
+              id: inserted.id,
+              name: inserted.name,
+              timeSecs: parseFloat(inserted.time_secs),
+              timeStr: inserted.time_str,
+              diff: inserted.difficulty,
+              parries: inserted.parries || 0,
+              date: dateStr
+            },
+            online: true
+          };
+        }
+      } catch (e) {
+        console.warn("Supabase insert failed, fallback to local:", e);
+        this.isOnline = false;
+      }
+    }
+
+    return { rank: localRank, entry: localEntry, online: false };
   }
 
   reset() {
@@ -415,6 +616,9 @@ class BossGame {
     this.rankingManager = new RankingManager();
     this.lastVictoryTimeSecs = 0;
     this.isVictoryRegistered = false;
+
+    // Surveillance Cameras (2페이즈부터 소환되는 초소형 감시 카메라)
+    this.surveillanceCameras = [];
 
     // Dynamic Camera Zoom & Focus System (보스 줌인 및 드라마틱 컷신 전환)
     this.cameraZoom = 1.0;
@@ -663,10 +867,90 @@ class BossGame {
     // Leaderboard Reset Button
     const resetRankingsBtn = document.getElementById('btn-reset-rankings');
     if (resetRankingsBtn) {
-      resetRankingsBtn.addEventListener('click', () => {
-        if (confirm('명예의 전당 기록을 초기화하시겠습니까? (기본 랭킹으로 복구됩니다)')) {
+      resetRankingsBtn.addEventListener('click', async () => {
+        if (confirm('명예의 전당 로컬 기록을 초기화하시겠습니까? (기본 랭킹으로 복구됩니다)')) {
           this.rankingManager.reset();
-          this.renderLeaderboard();
+          await this.renderLeaderboard();
+        }
+      });
+    }
+
+    // Supabase Settings Modal Handlers
+    const sbSettingsBtn = document.getElementById('btn-supabase-settings');
+    if (sbSettingsBtn) {
+      sbSettingsBtn.addEventListener('click', () => {
+        const modal = document.getElementById('supabase-modal');
+        const urlInput = document.getElementById('supabase-url-input');
+        const keyInput = document.getElementById('supabase-key-input');
+        const msg = document.getElementById('supabase-test-msg');
+        if (modal && urlInput && keyInput) {
+          const conf = this.rankingManager.getSupabaseConfig();
+          urlInput.value = conf.url || '';
+          keyInput.value = conf.anonKey || '';
+          if (msg) msg.innerText = '';
+          modal.style.display = 'flex';
+        }
+      });
+    }
+
+    const sbCloseBtn = document.getElementById('btn-close-supabase');
+    if (sbCloseBtn) {
+      sbCloseBtn.addEventListener('click', () => {
+        const modal = document.getElementById('supabase-modal');
+        if (modal) modal.style.display = 'none';
+      });
+    }
+
+    const sbSaveBtn = document.getElementById('btn-save-supabase');
+    if (sbSaveBtn) {
+      sbSaveBtn.addEventListener('click', async () => {
+        const urlInput = document.getElementById('supabase-url-input');
+        const keyInput = document.getElementById('supabase-key-input');
+        const msg = document.getElementById('supabase-test-msg');
+        const url = urlInput ? urlInput.value.trim() : '';
+        const key = keyInput ? keyInput.value.trim() : '';
+
+        if (!url && !key) {
+          this.rankingManager.saveSupabaseConfig('', '');
+          if (msg) {
+            msg.style.color = '#94a3b8';
+            msg.innerText = '설정이 해제되었습니다. 로컬 랭킹 모드로 동작합니다.';
+          }
+          this.updateSupabaseBadge();
+          await this.renderLeaderboard();
+          setTimeout(() => {
+            const modal = document.getElementById('supabase-modal');
+            if (modal) modal.style.display = 'none';
+          }, 800);
+          return;
+        }
+
+        if (msg) {
+          msg.style.color = '#00f0ff';
+          msg.innerText = '🔄 Supabase 서버 연결 테스트 중...';
+        }
+        sbSaveBtn.disabled = true;
+
+        const test = await this.rankingManager.testConnection(url, key);
+        sbSaveBtn.disabled = false;
+
+        if (test.success) {
+          this.rankingManager.saveSupabaseConfig(url, key);
+          if (msg) {
+            msg.style.color = '#3ecf8e';
+            msg.innerText = '✅ 연결 성공! 글로벌 랭킹이 활성화되었습니다.';
+          }
+          this.updateSupabaseBadge();
+          await this.renderLeaderboard();
+          setTimeout(() => {
+            const modal = document.getElementById('supabase-modal');
+            if (modal) modal.style.display = 'none';
+          }, 1000);
+        } else {
+          if (msg) {
+            msg.style.color = '#ff5252';
+            msg.innerText = test.message;
+          }
         }
       });
     }
@@ -751,6 +1035,7 @@ class BossGame {
     this.boss.isCutsceneLocked = false;
     this.bossBullets = [];
     this.playerBullets = [];
+    this.surveillanceCameras = [];
     this.particles = [];
     this.shockwaves = [];
     this.cutsceneActive = false;
@@ -779,14 +1064,17 @@ class BossGame {
   returnToMainMenu() {
     this.state = 'MENU';
     this.audio.stopBGM();
+    this.surveillanceCameras = [];
 
     document.getElementById('ui-layer').style.display = 'none';
     document.getElementById('defeat-modal').style.display = 'none';
     document.getElementById('victory-modal').style.display = 'none';
     document.getElementById('pause-modal').style.display = 'none';
     document.getElementById('leaderboard-modal').style.display = 'none';
-    document.getElementById('leaderboard-modal').style.display = 'none';
     document.getElementById('cutscene-layer').classList.remove('active');
+    document.getElementById('brain-accel-cutscene').style.display = 'none';
+    document.getElementById('heart-accel-cutscene').style.display = 'none';
+    document.getElementById('triple-accel-cutscene').style.display = 'none';
     document.getElementById('main-menu').style.display = 'flex';
   }
 
@@ -803,18 +1091,40 @@ class BossGame {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
   }
 
-  openLeaderboard(highlightId = null) {
-    this.renderLeaderboard(highlightId);
-    document.getElementById('leaderboard-modal').style.display = 'flex';
+  updateSupabaseBadge() {
+    const badge = document.getElementById('supabase-status-badge');
+    if (!badge) return;
+
+    if (this.rankingManager.isOnline) {
+      badge.innerHTML = `
+        <span class="status-dot online"></span>
+        <span id="supabase-status-text">글로벌 실시간 서버 연결됨 (Supabase Online)</span>
+      `;
+    } else {
+      badge.innerHTML = `
+        <span class="status-dot offline"></span>
+        <span id="supabase-status-text">로컬 저장소 모드 (오프라인 / DB 미설정)</span>
+      `;
+    }
   }
 
-  renderLeaderboard(highlightId = null) {
+  openLeaderboard(highlightId = null) {
+    this.updateSupabaseBadge();
+    document.getElementById('leaderboard-modal').style.display = 'flex';
+    this.renderLeaderboard(highlightId);
+  }
+
+  async renderLeaderboard(highlightId = null) {
     const tbody = document.getElementById('leaderboard-tbody');
     if (!tbody) return;
 
-    const list = this.rankingManager.getRankings();
+    tbody.innerHTML = `<tr><td colspan="6" style="padding: 28px; color: #00f0ff; font-weight: 700;">⚡ 랭킹을 실시간으로 동기화하는 중...</td></tr>`;
+
+    const list = await this.rankingManager.getRankings();
+    this.updateSupabaseBadge();
+
     if (!list || list.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" style="padding: 24px; color: #888;">등록된 기록이 없습니다.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="padding: 24px; color: #889bb0;">등록된 기록이 없습니다. 최초의 정복자가 되어보세요!</td></tr>`;
       return;
     }
 
@@ -842,13 +1152,21 @@ class BossGame {
     }).join('');
   }
 
-  submitRankingScore() {
+  async submitRankingScore() {
     if (this.isVictoryRegistered) return;
 
     const nickInput = document.getElementById('ranking-nickname-input');
     const nickname = (nickInput && nickInput.value.trim()) ? nickInput.value.trim() : '열혈수험생';
 
-    const result = this.rankingManager.addScore(
+    const regBtn = document.getElementById('btn-submit-ranking');
+    const regMsg = document.getElementById('ranking-reg-msg');
+
+    if (regBtn) {
+      regBtn.disabled = true;
+      regBtn.innerText = '⏳ 기록 등록 중...';
+    }
+
+    const result = await this.rankingManager.addScore(
       nickname,
       this.lastVictoryTimeSecs,
       this.difficulty,
@@ -856,15 +1174,13 @@ class BossGame {
     );
 
     this.isVictoryRegistered = true;
-    const regBtn = document.getElementById('btn-submit-ranking');
-    const regMsg = document.getElementById('ranking-reg-msg');
 
     if (regBtn) {
-      regBtn.disabled = true;
       regBtn.innerText = '✅ 등록 완료!';
     }
     if (regMsg) {
-      regMsg.innerText = `🎉 축하합니다! 명예의 전당 ${result.rank}위에 랭크인되었습니다!`;
+      const serverType = result.online ? '🌐 글로벌 서버' : '💾 로컬 저장소';
+      regMsg.innerText = `🎉 축하합니다! ${serverType} 명예의 전당 ${result.rank}위에 랭크인되었습니다!`;
       regMsg.style.color = '#69f0ae';
     }
 
@@ -1149,6 +1465,13 @@ class BossGame {
       });
       this.audio.playLaser();
     }
+
+    // Pattern 5: 초소형 감시 카메라 소환 및 레이저 저격 (2페이즈 신규 패턴)
+    if (this.time % 600 === 180 && this.surveillanceCameras.length === 0) {
+      this.addPopupText(this.boss.x, this.boss.y - 60, "⚠️ 초소형 감시 카메라 기동!", "#00e5ff", 22);
+      this.spawnSurveillanceCamera(this.width * 0.22, this.height * 0.26);
+      this.spawnSurveillanceCamera(this.width * 0.78, this.height * 0.26);
+    }
   }
 
   bossAttackPhase3() {
@@ -1262,6 +1585,346 @@ class BossGame {
         type: 'passage'
       });
       this.audio.playBossShoot();
+    }
+
+    // Pattern 5: 감시 카메라 3방향 삼각 포위망
+    if (this.time % 540 === 150 && this.surveillanceCameras.length === 0) {
+      this.addPopupText(this.boss.x, this.boss.y - 60, "⚠️ 감시 카메라 삼각 포위망 전개!", "#ff9100", 22);
+      this.spawnSurveillanceCamera(this.width * 0.2, this.height * 0.25);
+      this.spawnSurveillanceCamera(this.width * 0.8, this.height * 0.25);
+      this.spawnSurveillanceCamera(this.width * 0.5, this.height * 0.45);
+    }
+  }
+
+  bossAttackPhase4() {
+    // PHASE 4: TRIPLE ACCEL (불수능 전용: Brain + Heart + Purple Void Singularity)
+    const cycle = Math.floor(this.time / 45) % 4;
+    const subTick = this.time % 45;
+
+    // Pulse Ring Every 2.0s (트리플 공허 박동 파동)
+    if (this.time % 100 === 0) {
+      this.audio.playHeartBeat();
+      this.screenShake = 15;
+      this.createShockwave(this.boss.x, this.boss.y, '#d500f9', 450, 7);
+      this.createShockwave(this.boss.x, this.boss.y, '#00f0ff', 350, 6);
+      this.addPopupText(this.boss.x, this.boss.y - 85, "트리플 공허 파동!", "#d500f9", 26);
+
+      // Expanding 3-color bullet vortex
+      for (let i = 0; i < 27; i++) {
+        const a = (i * Math.PI * 2) / 27;
+        const col = (i % 3 === 0) ? '#d500f9' : (i % 3 === 1 ? '#00f0ff' : '#ff3d00');
+        this.bossBullets.push({
+          x: this.boss.x,
+          y: this.boss.y,
+          vx: Math.cos(a) * 5.2,
+          vy: Math.sin(a) * 5.2,
+          radius: 11,
+          color: col,
+          glow: '#fff',
+          type: 'triple'
+        });
+      }
+    }
+
+    // Pattern 1: 초소형 감시 카메라 4방향 전방위 레이저 격자
+    if (this.time % 420 === 120 && this.surveillanceCameras.length === 0) {
+      this.addPopupText(this.boss.x, this.boss.y - 60, "🚨 4방향 감시 카메라 레이저 격자 가동!", "#e040fb", 22);
+      this.spawnSurveillanceCamera(this.width * 0.15, this.height * 0.22);
+      this.spawnSurveillanceCamera(this.width * 0.85, this.height * 0.22);
+      this.spawnSurveillanceCamera(this.width * 0.15, this.height * 0.65);
+      this.spawnSurveillanceCamera(this.width * 0.85, this.height * 0.65);
+    }
+
+    // Pattern 2: 삼위일체 나선 탄막 (Spiral Tri-Element Barrage)
+    if (cycle === 0 && subTick % 7 === 0) {
+      const a = (this.time * 0.16);
+      this.bossBullets.push({
+        x: this.boss.x,
+        y: this.boss.y,
+        vx: Math.cos(a) * 7.5,
+        vy: Math.sin(a) * 7.5,
+        radius: 12,
+        color: '#00f0ff',
+        glow: '#0077ff',
+        type: 'brain'
+      });
+      this.bossBullets.push({
+        x: this.boss.x,
+        y: this.boss.y,
+        vx: Math.cos(a + (Math.PI * 2) / 3) * 7.5,
+        vy: Math.sin(a + (Math.PI * 2) / 3) * 7.5,
+        radius: 12,
+        color: '#ff5722',
+        glow: '#ff0000',
+        type: 'heart'
+      });
+      this.bossBullets.push({
+        x: this.boss.x,
+        y: this.boss.y,
+        vx: Math.cos(a + (Math.PI * 4) / 3) * 7.5,
+        vy: Math.sin(a + (Math.PI * 4) / 3) * 7.5,
+        radius: 12,
+        color: '#d500f9',
+        glow: '#aa00ff',
+        type: 'triple'
+      });
+      this.audio.playBossShoot();
+    }
+
+    // Pattern 3: 보랏빛 허수 킬러문항 메테오 폭격
+    if (cycle === 1 && subTick % 12 === 0) {
+      const rx = Math.random() * this.width;
+      const choice = CHOICES_TEXT[Math.floor(Math.random() * 5)];
+      this.bossBullets.push({
+        x: rx,
+        y: -15,
+        vx: (this.player.x - rx) * 0.02,
+        vy: 7.5,
+        radius: 22,
+        label: choice,
+        color: '#d500f9',
+        glow: '#e040fb',
+        type: 'meteor'
+      });
+      this.audio.playExplosion();
+    }
+
+    // Pattern 4: 순간이동 7단 논법 광폭화 저격
+    if (cycle === 2 && subTick === 10) {
+      this.teleportBossTo(this.width * 0.2 + Math.random() * this.width * 0.6, this.height * 0.18 + Math.random() * 0.22 * this.height);
+      const angle = Math.atan2(this.player.y - this.boss.y, this.player.x - this.boss.x);
+      for (let i = -4; i <= 4; i++) {
+        const a = angle + i * 0.14;
+        const col = (i % 3 === 0) ? '#d500f9' : (i % 3 === 1 ? '#00f0ff' : '#ff4500');
+        this.bossBullets.push({
+          x: this.boss.x,
+          y: this.boss.y,
+          vx: Math.cos(a) * 9.5,
+          vy: Math.sin(a) * 9.5,
+          radius: 13,
+          color: col,
+          glow: '#fff',
+          type: 'laser'
+        });
+      }
+      this.audio.playLaser();
+      this.screenShake = 10;
+    }
+
+    // Pattern 5: 심연의 수능 지문 폭풍
+    if (cycle === 3 && subTick % 16 === 0) {
+      const text = EXAM_PASSAGES[Math.floor(Math.random() * EXAM_PASSAGES.length)];
+      this.bossBullets.push({
+        x: Math.random() * this.width,
+        y: -10,
+        vx: (Math.random() - 0.5) * 3,
+        vy: 6.5,
+        radius: 24,
+        label: text,
+        color: '#f3e5f5',
+        textColor: '#4a148c',
+        type: 'passage'
+      });
+      this.audio.playBossShoot();
+    }
+  }
+
+  // ============================================================================
+  // SURVEILLANCE CAMERAS (2페이즈부터 소환되는 초소형 감시 카메라)
+  // ============================================================================
+  spawnSurveillanceCamera(targetX, targetY) {
+    this.surveillanceCameras.push({
+      x: this.boss.x,
+      y: this.boss.y,
+      targetX,
+      targetY,
+      state: 'SPAWN',
+      timer: 0,
+      aimAngle: 0,
+      lockedAngle: 0
+    });
+  }
+
+  updateSurveillanceCameras() {
+    for (let i = this.surveillanceCameras.length - 1; i >= 0; i--) {
+      const cam = this.surveillanceCameras[i];
+      cam.timer++;
+
+      if (cam.state === 'SPAWN') {
+        cam.x += (cam.targetX - cam.x) * 0.14;
+        cam.y += (cam.targetY - cam.y) * 0.14;
+        if (cam.timer >= 25) {
+          cam.state = 'AIM';
+          cam.timer = 0;
+        }
+      } else if (cam.state === 'AIM') {
+        cam.aimAngle = Math.atan2(this.player.y - cam.y, this.player.x - cam.x);
+        if (cam.timer >= 50) {
+          cam.state = 'LOCK';
+          cam.lockedAngle = cam.aimAngle;
+          cam.timer = 0;
+        }
+      } else if (cam.state === 'LOCK') {
+        if (cam.timer >= 18) {
+          cam.state = 'FIRE';
+          cam.timer = 0;
+          this.audio.playCameraLaser();
+          this.screenShake = 6;
+        }
+      } else if (cam.state === 'FIRE') {
+        // Laser hit detection
+        const dx = Math.cos(cam.lockedAngle);
+        const dy = Math.sin(cam.lockedAngle);
+        const vx = this.player.x - cam.x;
+        const vy = this.player.y - cam.y;
+        const t = vx * dx + vy * dy;
+
+        if (t > 0 && t < 1500) {
+          const cx = cam.x + dx * t;
+          const cy = cam.y + dy * t;
+          const distSq = (this.player.x - cx) ** 2 + (this.player.y - cy) ** 2;
+          if (distSq <= 28 ** 2) {
+            if (this.player.isParrying) {
+              if (cam.timer % 6 === 0) {
+                this.audio.playParry();
+                this.stats.parries++;
+                this.screenShake = 8;
+                this.addPopupText(this.player.x, this.player.y - 25, "✓ 레이저 반사!", "#ffd700", 24);
+                if (this.player.ultimateGauge < 100 && !this.player.ultimateActive) {
+                  this.player.ultimateGauge = Math.min(100, this.player.ultimateGauge + 15);
+                }
+                const refAngle = Math.atan2((this.boss.y + this.boss.hoverHeight) - this.player.y, this.boss.x - this.player.x);
+                this.playerBullets.push({
+                  x: this.player.x,
+                  y: this.player.y,
+                  vx: Math.cos(refAngle) * 20,
+                  vy: Math.sin(refAngle) * 20,
+                  radius: 12,
+                  color: '#ffd700',
+                  damage: 35,
+                  isCheckmark: true
+                });
+              }
+            } else if (!this.player.isInvulnerable) {
+              this.playerTakeDamage(0.75);
+              this.screenShake = 3;
+            }
+          }
+        }
+
+        if (cam.timer >= 25) {
+          cam.state = 'DONE';
+          cam.timer = 0;
+        }
+      } else if (cam.state === 'DONE') {
+        for (let p = 0; p < 5; p++) {
+          this.particles.push({
+            x: cam.x + (Math.random() - 0.5) * 20,
+            y: cam.y + (Math.random() - 0.5) * 20,
+            vx: (Math.random() - 0.5) * 4,
+            vy: (Math.random() - 0.5) * 4,
+            radius: Math.random() * 3 + 1,
+            color: this.phase === 4 ? '#e040fb' : '#00f0ff',
+            life: 15,
+            maxLife: 15
+          });
+        }
+        this.surveillanceCameras.splice(i, 1);
+      }
+    }
+  }
+
+  renderSurveillanceCameras() {
+    for (const cam of this.surveillanceCameras) {
+      this.ctx.save();
+      this.ctx.translate(cam.x, cam.y);
+
+      const angle = (cam.state === 'LOCK' || cam.state === 'FIRE') ? cam.lockedAngle : cam.aimAngle;
+      this.ctx.rotate(angle);
+
+      // Camera body
+      this.ctx.fillStyle = '#111827';
+      this.ctx.strokeStyle = this.phase === 4 ? '#e040fb' : '#00e5ff';
+      this.ctx.lineWidth = 2;
+      this.ctx.shadowColor = this.phase === 4 ? '#d500f9' : '#00e5ff';
+      this.ctx.shadowBlur = 10;
+
+      this.ctx.beginPath();
+      this.ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      this.ctx.fill();
+      this.ctx.stroke();
+
+      // Front lens cone
+      this.ctx.fillStyle = '#1e293b';
+      this.ctx.beginPath();
+      this.ctx.arc(6, 0, 8, -Math.PI / 2, Math.PI / 2);
+      this.ctx.fill();
+
+      // Glowing lens center
+      this.ctx.fillStyle = cam.state === 'FIRE' ? '#ff1744' : (cam.state === 'LOCK' ? '#ffea00' : (this.phase === 4 ? '#e040fb' : '#00f0ff'));
+      this.ctx.beginPath();
+      this.ctx.arc(8, 0, 4, 0, Math.PI * 2);
+      this.ctx.fill();
+
+      // Blinking REC light
+      const blink = Math.floor(this.time / 14) % 2 === 0;
+      this.ctx.fillStyle = blink ? '#ff1744' : '#450a0a';
+      this.ctx.beginPath();
+      this.ctx.arc(0, -9, 2.5, 0, Math.PI * 2);
+      this.ctx.fill();
+
+      this.ctx.restore();
+
+      // 1. AIM Warning guide line
+      if (cam.state === 'AIM') {
+        this.ctx.save();
+        this.ctx.strokeStyle = 'rgba(255, 23, 68, 0.45)';
+        this.ctx.lineWidth = 1.5;
+        this.ctx.setLineDash([8, 6]);
+        this.ctx.beginPath();
+        this.ctx.moveTo(cam.x, cam.y);
+        this.ctx.lineTo(cam.x + Math.cos(cam.aimAngle) * 1200, cam.y + Math.sin(cam.aimAngle) * 1200);
+        this.ctx.stroke();
+        this.ctx.restore();
+      }
+
+      // 2. LOCK Warning line
+      if (cam.state === 'LOCK') {
+        this.ctx.save();
+        this.ctx.strokeStyle = '#ff1744';
+        this.ctx.lineWidth = 2.5;
+        this.ctx.shadowColor = '#ff5252';
+        this.ctx.shadowBlur = 12;
+        this.ctx.beginPath();
+        this.ctx.moveTo(cam.x, cam.y);
+        this.ctx.lineTo(cam.x + Math.cos(cam.lockedAngle) * 1200, cam.y + Math.sin(cam.lockedAngle) * 1200);
+        this.ctx.stroke();
+        this.ctx.restore();
+      }
+
+      // 3. FIRE Laser Beam
+      if (cam.state === 'FIRE') {
+        const lx = cam.x + Math.cos(cam.lockedAngle) * 1400;
+        const ly = cam.y + Math.sin(cam.lockedAngle) * 1400;
+
+        this.ctx.save();
+        this.ctx.strokeStyle = this.phase === 4 ? 'rgba(224, 64, 251, 0.85)' : 'rgba(255, 23, 68, 0.85)';
+        this.ctx.lineWidth = 14;
+        this.ctx.shadowColor = this.phase === 4 ? '#d500f9' : '#ff1744';
+        this.ctx.shadowBlur = 20;
+        this.ctx.beginPath();
+        this.ctx.moveTo(cam.x, cam.y);
+        this.ctx.lineTo(lx, ly);
+        this.ctx.stroke();
+
+        this.ctx.strokeStyle = '#ffffff';
+        this.ctx.lineWidth = 5;
+        this.ctx.beginPath();
+        this.ctx.moveTo(cam.x, cam.y);
+        this.ctx.lineTo(lx, ly);
+        this.ctx.stroke();
+        this.ctx.restore();
+      }
     }
   }
 
@@ -1462,6 +2125,90 @@ class BossGame {
     }, 2200);
   }
 
+  triggerTripleAccelCutscene() {
+    this.boss.isCutsceneLocked = true;
+    this.state = 'CUTSCENE';
+    this.audio.stopBGM();
+
+    // Clear projectiles & cameras
+    this.bossBullets = [];
+    this.playerBullets = [];
+    this.surveillanceCameras = [];
+
+    // Stage 1: Dynamic In-game Camera Zoom onto Boss
+    this.targetCameraZoom = 2.6;
+    this.targetCameraFocusX = this.boss.x;
+    this.targetCameraFocusY = this.boss.y - 20;
+    this.screenShake = 16;
+    this.audio.playTensionRiser();
+
+    // Spawn convergence particles: Cyan + Orange + Purple
+    for (let i = 0; i < 60; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 180 + Math.random() * 160;
+      const col = (i % 3 === 0) ? '#d500f9' : (i % 3 === 1 ? '#00f0ff' : '#ff5722');
+      this.particles.push({
+        x: this.boss.x + Math.cos(ang) * dist,
+        y: (this.boss.y - 20) + Math.sin(ang) * dist,
+        vx: -Math.cos(ang) * (dist / 14),
+        vy: -Math.sin(ang) * (dist / 14),
+        radius: 3 + Math.random() * 4,
+        color: col,
+        life: 22,
+        maxLife: 22
+      });
+    }
+
+    // Stage 2: Crossfade to Triple Accel Cutscene
+    setTimeout(() => {
+      const layer = document.getElementById('cutscene-layer');
+      const tripleCutscene = document.getElementById('triple-accel-cutscene');
+
+      layer.classList.add('active');
+      tripleCutscene.style.display = 'flex';
+
+      this.audio.playTripleAccelRoar();
+      this.triggerFlash(0.9);
+      this.screenShake = 35;
+
+      // Stage 3: Return to Arena as Phase 4
+      setTimeout(() => {
+        this.triggerFlash(1.0);
+        this.screenShake = 30;
+        this.createShockwave(this.boss.x, this.boss.y, '#d500f9', 550, 20);
+        this.createShockwave(this.boss.x, this.boss.y, '#00f0ff', 400, 15);
+
+        layer.classList.remove('active');
+        tripleCutscene.style.display = 'none';
+
+        // Phase 4 activation
+        this.phase = 4;
+        this.boss.phase = 4;
+        this.boss.maxHp = 1500;
+        this.boss.hp = 1500; // Refill HP for the ultimate final phase!
+        this.boss.isCutsceneLocked = false;
+        this.state = 'PLAYING';
+
+        // Camera returns smoothly
+        this.targetCameraZoom = 1.0;
+        this.targetCameraFocusX = this.width / 2;
+        this.targetCameraFocusY = this.height / 2;
+
+        // Update HUD for Triple Accel
+        document.getElementById('boss-name-text').innerText = '최강의 리트냥이 (트리플 악셀)';
+        const badge = document.getElementById('boss-badge');
+        badge.innerText = 'PHASE 4: 트리플 악셀 (불수능)';
+        badge.style.borderColor = '#d500f9';
+        badge.style.color = '#e040fb';
+        badge.style.textShadow = '0 0 14px #d500f9';
+        document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #00f0ff 0%, #ff5722 45%, #d500f9 100%)';
+
+        this.audio.startBGM(4);
+        this.addPopupText(this.boss.x, this.boss.y - 80, "트리플 악셀 각성 완료!!", "#e040fb", 40);
+      }, 2800);
+    }, 450);
+  }
+
   drawECGFlatline() {
     const canvas = document.getElementById('ecg-canvas');
     if (!canvas) return;
@@ -1529,6 +2276,7 @@ class BossGame {
     this.updatePlayer();
     this.updateBoss();
     this.updateProjectiles();
+    this.updateSurveillanceCameras();
     this.updateParticles();
     this.checkCollisions();
     this.updateHUD();
@@ -1746,7 +2494,32 @@ class BossGame {
 
       this.bossAttackPhase3();
 
-      // Victory Condition when Phase 3 hits 0 HP!
+      // 불수능 모드(HARD)에서 3페이즈 50% HP 도달 시 -> 4페이즈 (트리플 악셀) 각성!
+      if (this.difficulty === 'HARD' && b.hp <= b.maxHp * 0.5) {
+        this.triggerTripleAccelCutscene();
+      } else if (b.hp <= 0) {
+        b.hp = 0;
+        this.triggerVictory();
+      }
+    } else if (this.phase === 4) {
+      // Continuous Triple Accel Void Flames (Cyan + Orange + Purple)
+      for (let k = 0; k < 4; k++) {
+        const col = (k % 3 === 0) ? '#d500f9' : (k % 3 === 1 ? '#00e5ff' : '#ff3d00');
+        this.particles.push({
+          x: b.x + (Math.random() - 0.5) * 75,
+          y: b.y + b.hoverHeight + (Math.random() - 0.5) * 120 + 20,
+          vx: (Math.random() - 0.5) * 4,
+          vy: -Math.random() * 6 - 2,
+          radius: Math.random() * 6 + 2,
+          color: col,
+          life: 30,
+          maxLife: 30
+        });
+      }
+
+      this.bossAttackPhase4();
+
+      // Final Victory when Phase 4 Triple Accel is defeated!
       if (b.hp <= 0) {
         b.hp = 0;
         this.triggerVictory();
@@ -2006,7 +2779,7 @@ class BossGame {
     this.audio.stopBGM();
 
     const elapsedSecs = (Date.now() - this.battleStartTime) / 1000;
-    const phaseNames = { 1: "PHASE 1 (통상 폼)", 2: "PHASE 2 (브레인 악셀)", 3: "PHASE 3 (하트 악셀)" };
+    const phaseNames = { 1: "PHASE 1 (통상 폼)", 2: "PHASE 2 (브레인 악셀)", 3: "PHASE 3 (하트 악셀)", 4: "PHASE 4 (트리플 악셀)" };
     const bossHpPct = Math.max(0, Math.min(100, (this.boss.hp / this.boss.maxHp) * 100));
 
     const timeEl = document.getElementById('stat-defeat-time');
@@ -2081,6 +2854,9 @@ class BossGame {
     // Boss Bullets & Player Bullets
     this.renderBullets();
 
+    // Surveillance Cameras & Lasers
+    this.renderSurveillanceCameras();
+
     // Boss Sprite & Auras
     this.renderBoss();
 
@@ -2141,7 +2917,7 @@ class BossGame {
     // Realistic Full-Body Sprite Selection by Phase
     let fullBodyImg = this.imgFullBodyP1;
     if (this.phase === 2) fullBodyImg = this.imgFullBodyP2;
-    if (this.phase === 3) fullBodyImg = this.imgFullBodyP3;
+    if (this.phase >= 3) fullBodyImg = this.imgFullBodyP3;
 
     // 1. DYNAMIC REALISTIC GROUND SHADOW (자연스러운 바닥 앰비언트 섀도우)
     this.ctx.save();
@@ -2233,6 +3009,34 @@ class BossGame {
       this.ctx.arc(0, 20, 115, Math.PI, Math.PI * 2);
       this.ctx.stroke();
       this.ctx.restore();
+    } else if (this.phase === 4) {
+      // Phase 4: Triple Accel Tri-Element Void Halo (Cyan + Orange + Deep Purple)
+      this.ctx.save();
+      this.ctx.rotate(b.auraAngle * 2.5);
+      this.ctx.lineWidth = 5;
+
+      // 1. Purple Void Arc (120 deg)
+      this.ctx.strokeStyle = '#d500f9';
+      this.ctx.shadowColor = '#aa00ff';
+      this.ctx.shadowBlur = 30;
+      this.ctx.beginPath();
+      this.ctx.arc(0, 20, 120, 0, (Math.PI * 2) / 3);
+      this.ctx.stroke();
+
+      // 2. Cyan Brain Arc (120 deg)
+      this.ctx.strokeStyle = '#00f0ff';
+      this.ctx.shadowColor = '#00b0ff';
+      this.ctx.beginPath();
+      this.ctx.arc(0, 20, 120, (Math.PI * 2) / 3, (Math.PI * 4) / 3);
+      this.ctx.stroke();
+
+      // 3. Orange Heart Arc (120 deg)
+      this.ctx.strokeStyle = '#ff3d00';
+      this.ctx.shadowColor = '#ff6d00';
+      this.ctx.beginPath();
+      this.ctx.arc(0, 20, 120, (Math.PI * 4) / 3, Math.PI * 2);
+      this.ctx.stroke();
+      this.ctx.restore();
     }
 
     // --- B. DRAW REALISTIC FULL-BODY SPRITE (배경이 투명하게 정제된 실사 전신) ---
@@ -2248,7 +3052,10 @@ class BossGame {
         this.ctx.shadowBlur = 16;
       } else if (this.phase === 3) {
         this.ctx.shadowColor = '#ff5500';
-        this.ctx.shadowBlur = 22;
+        this.ctx.shadowBlur = 25;
+      } else if (this.phase === 4) {
+        this.ctx.shadowColor = '#d500f9';
+        this.ctx.shadowBlur = 32;
       }
       this.ctx.drawImage(fullBodyImg, spriteX, spriteY, spriteW, spriteH);
       this.ctx.restore();
@@ -2304,12 +3111,26 @@ class BossGame {
         const fx = -45 + i * 28 + Math.sin(this.time * 0.2 + i) * 6;
         const fy = 60 + Math.cos(this.time * 0.15 + i) * 8;
         const fGrad = this.ctx.createRadialGradient(fx, fy, 2, fx, fy - 18, 22);
-        fGrad.addColorStop(0, 'rgba(255, 230, 100, 0.7)');
-        fGrad.addColorStop(0.4, 'rgba(255, 80, 0, 0.5)');
+        fGrad.addColorStop(0, this.phase === 4 ? 'rgba(238, 130, 238, 0.7)' : 'rgba(255, 230, 100, 0.7)');
+        fGrad.addColorStop(0.4, this.phase === 4 ? 'rgba(147, 0, 211, 0.6)' : 'rgba(255, 80, 0, 0.5)');
         fGrad.addColorStop(1, 'transparent');
         this.ctx.fillStyle = fGrad;
         this.ctx.beginPath();
         this.ctx.ellipse(fx, fy - 8, 14, 20, 0, 0, Math.PI * 2);
+        this.ctx.fill();
+      }
+
+      // 4. Phase 4: Void Singularity Halo (트리플 악셀 보랏빛 기운)
+      if (this.phase === 4) {
+        const voidPulse = 1.0 + Math.sin(this.time * 0.22) * 0.32;
+        const vGrad = this.ctx.createRadialGradient(23.8, -6.1, 2, 23.8, -6.1, 34 * voidPulse);
+        vGrad.addColorStop(0, '#ffffff');
+        vGrad.addColorStop(0.35, '#e040fb');
+        vGrad.addColorStop(0.7, '#651fff');
+        vGrad.addColorStop(1, 'transparent');
+        this.ctx.fillStyle = vGrad;
+        this.ctx.beginPath();
+        this.ctx.arc(23.8, -6.1, 34 * voidPulse, 0, Math.PI * 2);
         this.ctx.fill();
       }
     }
@@ -2320,9 +3141,11 @@ class BossGame {
     if (this.phase >= 2 && b.eyeTrail.length > 0) {
       this.ctx.save();
       for (const et of b.eyeTrail) {
-        this.ctx.fillStyle = this.phase === 3 ? `rgba(255, 120, 0, ${et.alpha})` : `rgba(0, 240, 255, ${et.alpha})`;
-        this.ctx.shadowColor = this.phase === 3 ? '#ff3700' : '#00f0ff';
-        this.ctx.shadowBlur = 12;
+        this.ctx.fillStyle = this.phase === 4
+          ? `rgba(213, 0, 249, ${et.alpha})`
+          : (this.phase === 3 ? `rgba(255, 120, 0, ${et.alpha})` : `rgba(0, 240, 255, ${et.alpha})`);
+        this.ctx.shadowColor = this.phase === 4 ? '#d500f9' : (this.phase === 3 ? '#ff3700' : '#00f0ff');
+        this.ctx.shadowBlur = 14;
         this.ctx.beginPath();
         this.ctx.arc(et.x, et.y, et.size, 0, Math.PI * 2);
         this.ctx.fill();
@@ -2339,7 +3162,7 @@ class BossGame {
     this.ctx.shadowBlur = 8;
     const title = this.phase === 1 
       ? "LEET 만점자 (통상 폼)" 
-      : (this.phase === 2 ? "⚡ 브레인 악셀 (각성 폼) ⚡" : "🔥 브레인 + 하트 듀얼 악셀 (최강 폼) 🔥");
+      : (this.phase === 2 ? "⚡ 브레인 악셀 (각성 폼) ⚡" : (this.phase === 3 ? "🔥 브레인 + 하트 듀얼 악셀 (최강 폼) 🔥" : "👑 초월 : 트리플 악셀 (절대 심연) 👑"));
     this.ctx.fillText(title, b.x, hoverY - 84);
     this.ctx.restore();
   }
