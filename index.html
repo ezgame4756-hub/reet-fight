@@ -149,10 +149,38 @@
 
     <!-- HEART ACCEL CUTSCENE (0% HP -> REVIVAL) -->
     <div id="heart-accel-cutscene" class="cutscene-stage">
+      <!-- 0. COLLAPSE STAGE (보스 치명상 & 비틀거리며 쓰러짐) -->
+      <div id="collapse-container" class="collapse-stage-wrap">
+        <div class="collapse-dark-vignette"></div>
+        <div class="collapse-red-flash"></div>
+
+        <!-- Top Title Zone -->
+        <div class="cutscene-top-zone">
+          <div class="collapse-status-badge">CRITICAL OVERLOAD · 신경계 한계 돌파</div>
+          <div class="collapse-warning-text">두뇌 과부하 (BRAIN OVERHEAT)</div>
+        </div>
+
+        <!-- Center Collapsing Boss Zone -->
+        <div class="cutscene-center-zone">
+          <div class="collapse-boss-wrap">
+            <img src="assets/boss_fullbody_phase2.png" alt="쓰러지는 보스" class="collapse-boss-img" id="collapse-boss-actor">
+            <div class="collapse-eye-extinguish"></div>
+          </div>
+        </div>
+
+        <!-- Bottom Subtitle Zone -->
+        <div class="cutscene-bottom-zone">
+          <div class="collapse-subtitle">
+            <div class="collapse-sub-main">「 과도한 초사고 연산으로 인해 신체 기능이 정지한다... 」</div>
+            <div class="collapse-sub-sub">동공의 푸른 안광이 완전히 소멸하며 무릎을 꿇고 쓰러집니다.</div>
+          </div>
+        </div>
+      </div>
+
       <!-- 1. ECG FLATLINE STAGE -->
       <div id="ecg-container">
         <canvas id="ecg-canvas"></canvas>
-        <div class="ecg-status-text">심장 박동 정지 (CARDIAC ARREST)...</div>
+        <div class="ecg-status-text">심장 박동 정지 (CARDIAC ARREST)... 사망 판정.</div>
       </div>
 
       <!-- 2. HEART ACCEL BURST STAGE -->

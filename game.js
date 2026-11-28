@@ -189,6 +189,35 @@ class SoundEngine {
     return osc;
   }
 
+  playStaggerCrash() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    // Fatal stagger impact + pitch downward ramp
+    const osc = this.ctx.createOscillator();
+    const sub = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(320, t);
+    osc.frequency.exponentialRampToValueAtTime(35, t + 0.65);
+
+    sub.type = 'square';
+    sub.frequency.setValueAtTime(110, t);
+    sub.frequency.exponentialRampToValueAtTime(20, t + 0.75);
+
+    gain.gain.setValueAtTime(0.5, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
+
+    osc.connect(gain);
+    sub.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc.start(t);
+    sub.start(t);
+    osc.stop(t + 0.75);
+    sub.stop(t + 0.75);
+  }
+
   playHeartBeat() {
     if (!this.ctx) return;
     // Deep heavy double thump
@@ -2016,84 +2045,123 @@ class BossGame {
     this.state = 'CUTSCENE';
     this.audio.stopBGM();
 
-    // Clear projectiles
+    // Clear projectiles & cameras
     this.bossBullets = [];
     this.playerBullets = [];
+    this.surveillanceCameras = [];
 
-    // Stage 1: Camera zoom onto the collapsed boss
-    this.targetCameraZoom = 2.0;
+    // Stage 0: Tight focus on the falling boss
+    this.targetCameraZoom = 2.2;
     this.targetCameraFocusX = this.boss.x;
     this.targetCameraFocusY = this.boss.y;
 
     const layer = document.getElementById('cutscene-layer');
     const heartCutscene = document.getElementById('heart-accel-cutscene');
+    const collapseContainer = document.getElementById('collapse-container');
     const ecgContainer = document.getElementById('ecg-container');
     const heartAwakening = document.getElementById('heart-awakening');
     const narrationBanner = document.getElementById('narration-banner');
 
     layer.classList.add('active');
     heartCutscene.style.display = 'flex';
-    ecgContainer.style.display = 'flex';
+    if (collapseContainer) collapseContainer.style.display = 'flex';
+    ecgContainer.style.display = 'none';
     heartAwakening.style.display = 'none';
     narrationBanner.classList.remove('show');
 
-    // 1. Draw ECG Flatline
-    this.drawECGFlatline();
-    this.audio.playFlatline(2.2);
+    // Reset collapse animation for clean replay
+    const collapseActor = document.getElementById('collapse-boss-actor');
+    if (collapseActor) {
+      collapseActor.style.animation = 'none';
+      collapseActor.offsetHeight; // trigger reflow
+      collapseActor.style.animation = 'bossCollapseSequence 2.6s cubic-bezier(0.25, 1, 0.5, 1) forwards';
+    }
 
-    // 2. Heart Stops... then Resurrects!
+    // Step 0: Critical hit & collapse stagger sound
+    this.audio.playStaggerCrash();
+    this.screenShake = 28;
+    this.triggerFlash(0.7);
+
+    // Fading, gasping heartbeats while the boss falls
     setTimeout(() => {
-      ecgContainer.style.display = 'none';
-      heartAwakening.style.display = 'flex';
-
-      // Booming Heartbeats
       this.audio.playHeartBeat();
-      this.screenShake = 18;
+      this.screenShake = 9;
+    }, 600);
 
+    setTimeout(() => {
+      this.audio.playHeartBeat();
+      this.screenShake = 6;
+    }, 1400);
+
+    setTimeout(() => {
+      this.audio.playHeartBeat();
+      this.screenShake = 4;
+    }, 2100);
+
+    // Step 1: Transition to ECG Flatline (Cardiac Arrest)
+    setTimeout(() => {
+      if (collapseContainer) collapseContainer.style.display = 'none';
+      ecgContainer.style.display = 'flex';
+
+      // Draw ECG Flatline
+      this.drawECGFlatline();
+      this.audio.playFlatline(2.4);
+
+      // Step 2: Heart Stops... then Resurrects with Heart Accel!
       setTimeout(() => {
+        ecgContainer.style.display = 'none';
+        heartAwakening.style.display = 'flex';
+
+        // Booming Heartbeats
         this.audio.playHeartBeat();
-        this.screenShake = 22;
-      }, 400);
+        this.screenShake = 18;
 
-      setTimeout(() => {
-        this.audio.playHeartAccelRoar();
-        this.triggerFlash(0.9);
-        this.screenShake = 30;
+        setTimeout(() => {
+          this.audio.playHeartBeat();
+          this.screenShake = 24;
+        }, 400);
 
-        // Show Narration: "두 개의 악셀을 활성화한 리트냥이는 최강이다"
-        narrationBanner.classList.add('show');
-      }, 800);
+        setTimeout(() => {
+          this.audio.playHeartAccelRoar();
+          this.triggerFlash(0.95);
+          this.screenShake = 32;
 
-      // 3. Return to Boss Fight Phase 3!
-      setTimeout(() => {
-        heartCutscene.style.display = 'none';
-        layer.classList.remove('active');
+          // Show Narration: "두 개의 악셀을 활성화한 리트냥이는 최강이다"
+          narrationBanner.classList.add('show');
+        }, 800);
 
-        this.phase = 3;
-        this.boss.phase = 3;
-        this.boss.hp = this.boss.maxHp; // Full Dual Accel HP!
-        this.boss.isCutsceneLocked = false;
-        this.state = 'PLAYING';
+        // Step 3: Return to Boss Fight Phase 3!
+        setTimeout(() => {
+          heartCutscene.style.display = 'none';
+          layer.classList.remove('active');
 
-        // Camera smoothly glides back out
-        this.targetCameraZoom = 1.0;
-        this.targetCameraFocusX = this.width / 2;
-        this.targetCameraFocusY = this.height / 2;
+          this.phase = 3;
+          this.boss.phase = 3;
+          this.boss.hp = this.boss.maxHp; // Full Dual Accel HP!
+          this.boss.isCutsceneLocked = false;
+          this.state = 'PLAYING';
 
-        // Update Boss HUD with Dual Accel Glory
-        document.getElementById('boss-name-text').innerText = '최강의 리트냥이 (듀얼 악셀)';
-        document.getElementById('boss-badge').innerText = 'PHASE 3: 브레인 + 하트 악셀';
-        document.getElementById('boss-badge').style.borderColor = '#ff6600';
-        document.getElementById('boss-badge').style.color = '#ff9100';
-        document.getElementById('boss-badge').style.textShadow = '0 0 10px #ff3d00';
-        document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #00f0ff 0%, #ff5722 50%, #ffeb3b 100%)';
+          // Camera smoothly glides back out
+          this.targetCameraZoom = 1.0;
+          this.targetCameraFocusX = this.width / 2;
+          this.targetCameraFocusY = this.height / 2;
 
-        this.audio.startBGM(3);
-        this.addPopupText(this.boss.x, this.boss.y - 80, "두 개의 악셀 활성화!", "#ff6600", 36);
-        this.createShockwave(this.boss.x, this.boss.y, '#ff4500', 500, 10);
-      }, 4200);
+          // Update Boss HUD with Dual Accel Glory
+          document.getElementById('boss-name-text').innerText = '최강의 리트냥이 (듀얼 악셀)';
+          document.getElementById('boss-badge').innerText = 'PHASE 3: 브레인 + 하트 악셀';
+          document.getElementById('boss-badge').style.borderColor = '#ff6600';
+          document.getElementById('boss-badge').style.color = '#ff9100';
+          document.getElementById('boss-badge').style.textShadow = '0 0 10px #ff3d00';
+          document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #00f0ff 0%, #ff5722 50%, #ffeb3b 100%)';
 
-    }, 2200);
+          this.audio.startBGM(3);
+          this.addPopupText(this.boss.x, this.boss.y - 80, "두 개의 악셀 활성화!", "#ff6600", 36);
+          this.createShockwave(this.boss.x, this.boss.y, '#ff4500', 500, 10);
+        }, 3600);
+
+      }, 2500); // ECG flatline duration
+
+    }, 2800); // Collapse duration
   }
 
   triggerTripleAccelCutscene() {

@@ -782,6 +782,152 @@ body, html {
 .domain-shock-ring.ring-2 { animation-delay: 0.8s; }
 .domain-shock-ring.ring-3 { animation-delay: 1.6s; }
 
+/* ===================================================
+   COLLAPSE CUTSCENE STAGE (쓰러짐 연출)
+   =================================================== */
+.collapse-stage-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 140;
+  background: radial-gradient(circle at 50% 50%, rgba(35, 12, 18, 0.95) 0%, rgba(5, 2, 8, 0.98) 100%);
+  overflow: hidden;
+}
+
+.collapse-dark-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, transparent 25%, rgba(0, 0, 0, 0.9) 85%);
+  pointer-events: none;
+}
+
+.collapse-red-flash {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 0, 40, 0.25);
+  pointer-events: none;
+  animation: collapseFlashFade 0.6s ease-out forwards;
+}
+
+@keyframes collapseFlashFade {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.collapse-status-badge {
+  font-family: 'Orbitron', monospace;
+  font-size: 14px;
+  font-weight: 800;
+  color: #ff3b30;
+  letter-spacing: 3px;
+  text-shadow: 0 0 12px rgba(255, 59, 48, 0.8);
+  margin-bottom: 6px;
+}
+
+.collapse-warning-text {
+  font-family: 'Black Han Sans', sans-serif;
+  font-size: clamp(34px, 4.5vw, 54px);
+  color: #ff5252;
+  letter-spacing: 2px;
+  text-shadow: 0 0 25px rgba(255, 82, 82, 0.8), 0 2px 4px #000;
+  animation: warningTextGlow 0.4s ease-in-out infinite alternate;
+}
+
+@keyframes warningTextGlow {
+  0% { transform: scale(1.0); text-shadow: 0 0 15px rgba(255, 82, 82, 0.7); }
+  100% { transform: scale(1.03); text-shadow: 0 0 30px rgba(255, 23, 68, 1); }
+}
+
+.collapse-boss-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 100%;
+}
+
+.collapse-boss-img {
+  max-height: 55vh;
+  width: auto;
+  object-fit: contain;
+  transform-origin: bottom center;
+  filter: grayscale(0.2) contrast(1.1) drop-shadow(0 0 20px rgba(0, 0, 0, 0.9));
+  animation: bossCollapseSequence 2.6s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+
+@keyframes bossCollapseSequence {
+  0% {
+    transform: scale(1.1) translateY(0) rotate(0deg);
+    filter: drop-shadow(0 0 25px rgba(0, 240, 255, 0.8));
+  }
+  15% {
+    transform: scale(1.14) translateY(-18px) rotate(5deg);
+    filter: brightness(2.2) drop-shadow(0 0 45px #ff1744);
+  }
+  30% {
+    transform: scale(1.08) translateY(12px) rotate(-8deg);
+    filter: grayscale(0.5) drop-shadow(0 0 20px rgba(255, 23, 68, 0.6));
+  }
+  48% {
+    transform: scale(1.02) translateY(60px) rotate(-16deg) skewX(-6deg);
+    filter: grayscale(0.8) brightness(0.7) drop-shadow(0 0 10px rgba(0, 0, 0, 0.8));
+  }
+  72% {
+    transform: scale(0.96) translateY(115px) rotate(-42deg) skewX(-14deg);
+    filter: grayscale(1.0) brightness(0.4) drop-shadow(0 10px 20px rgba(0, 0, 0, 0.95));
+  }
+  100% {
+    transform: scale(0.92) translateY(150px) rotate(-65deg) skewX(-20deg);
+    filter: grayscale(1.0) brightness(0.22) drop-shadow(0 5px 25px #000);
+  }
+}
+
+/* 안광 소멸 이펙트 */
+.collapse-eye-extinguish {
+  position: absolute;
+  top: 25%;
+  left: 52%;
+  width: 50px;
+  height: 50px;
+  background: radial-gradient(circle, #00f0ff 0%, transparent 70%);
+  animation: extinguishEye 1.3s ease-out forwards;
+}
+
+@keyframes extinguishEye {
+  0% { opacity: 1; transform: scale(1.6); filter: blur(2px); }
+  35% { opacity: 0.85; transform: scale(1.1) translate(-5px, 12px); }
+  65% { opacity: 0.35; transform: scale(0.5) translate(-12px, 28px); filter: blur(6px); }
+  100% { opacity: 0; transform: scale(0) translate(-18px, 45px); }
+}
+
+.collapse-subtitle {
+  text-align: center;
+  padding: 12px 28px;
+  background: rgba(0, 0, 0, 0.8);
+  border-top: 1px solid rgba(255, 59, 48, 0.5);
+  border-bottom: 1px solid rgba(255, 59, 48, 0.5);
+  backdrop-filter: blur(8px);
+  border-radius: 8px;
+}
+
+.collapse-sub-main {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: clamp(16px, 2.2vw, 24px);
+  font-weight: 800;
+  color: #ff8a80;
+  letter-spacing: 1px;
+  text-shadow: 0 0 10px rgba(255, 82, 82, 0.7);
+  margin-bottom: 4px;
+}
+
+.collapse-sub-sub {
+  font-size: clamp(12px, 1.4vw, 15px);
+  color: #90a4ae;
+}
+
 /* ECG FLATLINE EFFECT */
 #ecg-container {
   width: 80%;
