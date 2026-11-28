@@ -1045,8 +1045,12 @@ body, html {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  z-index: 300;
+  z-index: 1000; /* FIXED: Must be above #main-menu (z-index: 400) */
   pointer-events: auto;
+}
+
+#supabase-modal {
+  z-index: 1100; /* Must be above #leaderboard-modal (z-index: 1000) */
 }
 
 .modal-content {
@@ -1262,6 +1266,33 @@ body, html {
 .menu-btn.primary:hover {
   transform: scale(1.04);
   box-shadow: 0 8px 40px rgba(255, 87, 34, 0.85);
+}
+
+.menu-btn.ranking-btn-main {
+  width: 100%;
+  font-family: 'Black Han Sans', sans-serif;
+  font-size: 21px;
+  letter-spacing: 2px;
+  padding: 14px 28px;
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.16), rgba(0, 229, 255, 0.16));
+  color: #ffd700;
+  border: 1.5px solid rgba(255, 215, 0, 0.65);
+  box-shadow: 0 4px 20px rgba(255, 215, 0, 0.25);
+  border-radius: 12px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.25s ease;
+}
+
+.menu-btn.ranking-btn-main:hover {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.32), rgba(0, 229, 255, 0.28));
+  border-color: #ffd700;
+  color: #fff;
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 6px 30px rgba(255, 215, 0, 0.55);
 }
 
 .menu-sub-buttons {

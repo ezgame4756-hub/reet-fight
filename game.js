@@ -767,35 +767,6 @@ class BossGame {
       });
     }
 
-    const guideBtn = document.getElementById('menu-btn-guide');
-    if (guideBtn) {
-      guideBtn.addEventListener('click', () => {
-        document.getElementById('guide-modal').style.display = 'flex';
-      });
-    }
-
-    const archiveBtn = document.getElementById('menu-btn-archive');
-    if (archiveBtn) {
-      archiveBtn.addEventListener('click', () => {
-        document.getElementById('archive-modal').style.display = 'flex';
-      });
-    }
-
-    // Preview cards on main menu can also open archive
-    document.querySelectorAll('.preview-card').forEach(card => {
-      card.addEventListener('click', () => {
-        document.getElementById('archive-modal').style.display = 'flex';
-      });
-    });
-
-    // Close Modals (Guide & Archive)
-    document.querySelectorAll('.close-modal-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.getElementById('guide-modal').style.display = 'none';
-        document.getElementById('archive-modal').style.display = 'none';
-      });
-    });
-
     // Difficulty Toggle Button
     const diffBtn = document.getElementById('menu-btn-diff');
     if (diffBtn) {

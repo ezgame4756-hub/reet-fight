@@ -249,20 +249,13 @@
         <span class="btn-icon">⚔️</span>
         <span class="btn-text">시험장 입장 (ENTER BATTLE)</span>
       </button>
+
+      <button id="menu-btn-ranking" class="menu-btn ranking-btn-main">
+        <span class="btn-icon">🏆</span>
+        <span class="btn-text">전국 수석 명예의 전당 (실시간 랭킹)</span>
+      </button>
       
       <div class="menu-sub-buttons">
-        <button id="menu-btn-ranking" class="menu-btn secondary">
-          <span class="btn-icon">🏆</span>
-          <span class="btn-text">명예의 전당 (랭킹)</span>
-        </button>
-        <button id="menu-btn-guide" class="menu-btn secondary">
-          <span class="btn-icon">📖</span>
-          <span class="btn-text">수험생 가이드</span>
-        </button>
-        <button id="menu-btn-archive" class="menu-btn secondary">
-          <span class="btn-icon">📜</span>
-          <span class="btn-text">보스 도감</span>
-        </button>
         <button id="menu-btn-diff" class="menu-btn secondary">
           <span class="btn-icon">⚙️</span>
           <span class="btn-text" id="diff-text">난이도: 보통</span>
@@ -278,102 +271,6 @@
       <span>LEET 만점자 이진우 브레인 악셀 보스전 v3.1</span>
       <span>•</span>
       <span>WASD 이동 & 마우스 조작 지원</span>
-    </div>
-  </div>
-
-  <!-- GUIDE MODAL (수험생 가이드) -->
-  <div id="guide-modal" class="modal-overlay">
-    <div class="modal-content large">
-      <div class="modal-title info">📖 수험생 필독 가이드</div>
-      <div class="guide-grid">
-        <div class="guide-card">
-          <div class="guide-card-icon">⌨️</div>
-          <div class="guide-card-title">이동 & 회피</div>
-          <div class="guide-card-desc">
-            <span class="key">W</span> <span class="key">A</span> <span class="key">S</span> <span class="key">D</span> 부드러운 전후좌우 이동<br>
-            <span class="key">Space</span> / <span class="key">Shift</span> <b>수험표 대시</b> (순간 무적으로 보스 탄막 통과)
-          </div>
-        </div>
-        <div class="guide-card">
-          <div class="guide-card-icon">✒️</div>
-          <div class="guide-card-title">기본 공격 (OMR 컴싸)</div>
-          <div class="guide-card-desc">
-            <span class="key">좌클릭</span> / <span class="key">J</span> 누르고 있으면 마우스 방향으로 검은색 OMR 컴퓨터용 사인펜 탄환 난사!
-          </div>
-        </div>
-        <div class="guide-card">
-          <div class="guide-card-icon">🛡️</div>
-          <div class="guide-card-title">오답노트 반사 (패링)</div>
-          <div class="guide-card-desc">
-            <span class="key">우클릭</span> / <span class="key">K</span> 보스 탄환 및 <b>초소형 감시 카메라 레이저</b>가 닿기 직전 전방에 배리어를 펼쳐 <b>✓ 황금 정답의 일격</b>으로 역반사!
-          </div>
-        </div>
-        <div class="guide-card">
-          <div class="guide-card-icon">⚡</div>
-          <div class="guide-card-title">고카페인 집중 각성</div>
-          <div class="guide-card-desc">
-            <span class="key">E</span> / <span class="key">Q</span> 공격 및 패링으로 <b>각성 게이지 100%</b> 달성 시 발동! 탄막 방어 충격파 + 집중 사격 모드!
-          </div>
-        </div>
-        <div class="guide-card">
-          <div class="guide-card-icon">📹</div>
-          <div class="guide-card-title">초소형 감시 카메라</div>
-          <div class="guide-card-desc">
-            2페이즈부터 부정행위 감시 드론이 소환되어 붉은 궤적으로 조준 후 레이저를 발사합니다. 대시로 피하거나 패링으로 반사하세요!
-          </div>
-        </div>
-      </div>
-      <button class="modal-btn close-modal-btn">확인 및 닫기</button>
-    </div>
-  </div>
-
-  <!-- BOSS ARCHIVE MODAL (보스 도감) -->
-  <div id="archive-modal" class="modal-overlay">
-    <div class="modal-content large">
-      <div class="modal-title archive">📜 보스 프로필 & 도감</div>
-      <div class="archive-cards">
-        <div class="archive-card">
-          <img src="assets/boss_fullbody.png" alt="1페이즈">
-          <div class="archive-info">
-            <div class="phase-tag p1">PHASE 1 : 통상 형태</div>
-            <div class="archive-name">LEET 만점자 리트냥이</div>
-            <div class="archive-desc">
-              전국 수석의 여유로운 인터뷰 포즈. 헤겔 미학, 브레턴우즈 등 악명 높은 비문학 지문 카드와 5지선다 탄환을 방출합니다.
-            </div>
-          </div>
-        </div>
-        <div class="archive-card">
-          <img src="assets/boss_fullbody_phase2.png" alt="2페이즈">
-          <div class="archive-info">
-            <div class="phase-tag p2">PHASE 2 : 브레인 악셀</div>
-            <div class="archive-name">각성 리트냥이 (무량공처)</div>
-            <div class="archive-desc">
-              HP 50%에서 영역 전개 수인을 맺으며 푸른 안광을 뿜어냅니다. 초소형 감시 카메라 소환 및 초사고 연산 3단 논법 레이저를 난사합니다.
-            </div>
-          </div>
-        </div>
-        <div class="archive-card">
-          <img src="assets/boss_fullbody_phase3.png" alt="3페이즈">
-          <div class="archive-info">
-            <div class="phase-tag p3">PHASE 3 : 하트 악셀</div>
-            <div class="archive-name">최강의 리트냥이 (듀얼 악셀)</div>
-            <div class="archive-desc">
-              심정지 후 심장 박동과 함께 주황색 불꽃으로 부활. 브레인과 하트, 두 개의 악셀을 동시에 가동하여 전 맵 충격파, 화염 메테오, 감시 카메라 삼각 포위망을 전개합니다.
-            </div>
-          </div>
-        </div>
-        <div class="archive-card">
-          <img src="assets/boss_fullbody_phase3.png" alt="4페이즈" style="filter: drop-shadow(0 0 20px #d500f9) hue-rotate(240deg);">
-          <div class="archive-info">
-            <div class="phase-tag p4" style="background: rgba(213, 0, 249, 0.2); border-color: #d500f9; color: #e040fb;">PHASE 4 : 트리플 악셀 (불수능 전용)</div>
-            <div class="archive-name" style="color: #e040fb;">초월의 리트냥이 (삼위일체)</div>
-            <div class="archive-desc">
-              불수능 모드 3페이즈 50% HP에서 발동. 푸른 뇌와 붉은 심장에 보랏빛 허수 에너지가 융합하여 4방향 감시 카메라 레이저 격자와 삼위일체 소용돌이 탄막을 전개합니다.
-            </div>
-          </div>
-        </div>
-      </div>
-      <button class="modal-btn close-modal-btn">도감 닫기</button>
     </div>
   </div>
 
