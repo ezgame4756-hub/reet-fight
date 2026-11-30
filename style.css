@@ -505,6 +505,26 @@ body, html {
   animation: zoomSlam 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
 
+.golden-accel-text {
+  font-family: 'Black Han Sans', sans-serif;
+  font-size: clamp(44px, 7vw, 84px);
+  letter-spacing: clamp(4px, 1.2vw, 10px);
+  color: #fffdf0;
+  text-shadow: 0 0 25px #ffd700, 0 0 55px #ffab00, 0 0 90px #ff6f00, 0 0 40px #ffffff, 6px 6px 0 #000;
+  white-space: nowrap;
+  line-height: 1.15;
+  text-align: center;
+  max-width: 96vw;
+  overflow: visible;
+  animation: zoomSlam 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+.golden-kanji-tag {
+  color: #ffd700 !important;
+  border-color: rgba(255, 215, 0, 0.6) !important;
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.4) !important;
+}
+
 /* 2. CENTER ZONE (중앙 64% 캐릭터 확대샷 및 영역 전개 프레임) */
 .cutscene-center-zone {
   width: 100%;
@@ -701,6 +721,52 @@ body, html {
   font-size: 15px;
   font-weight: 600;
   color: #f3e5f5;
+  letter-spacing: 1px;
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
+}
+
+/* GOLDEN BRAIN FULL ACCEL CUTSCENE STYLES */
+.golden-space-backdrop .golden-aura-void {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(255, 215, 0, 0.35) 0%, rgba(60, 40, 5, 0.85) 60%, rgba(12, 8, 2, 0.99) 100%);
+  animation: nebulaPulse 3.2s ease-in-out infinite alternate;
+}
+
+.golden-ring {
+  border-color: rgba(255, 215, 0, 0.7) !important;
+  box-shadow: 0 0 35px rgba(255, 215, 0, 0.6) !important;
+}
+
+.golden-energy-flare {
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 215, 0, 0.45) 0%, rgba(255, 171, 0, 0.2) 50%, transparent 75%);
+  pointer-events: none;
+  animation: flarePulse 1.2s ease-in-out infinite alternate;
+}
+
+.golden-sub {
+  border-color: rgba(255, 215, 0, 0.6) !important;
+  background: rgba(30, 22, 5, 0.92) !important;
+  box-shadow: 0 4px 25px rgba(255, 215, 0, 0.35) !important;
+}
+
+.sub-golden-title {
+  color: #ffd700;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-shadow: 0 0 14px rgba(255, 215, 0, 0.95);
+  margin-bottom: 3px;
+}
+
+.sub-golden-desc {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff9c4;
   letter-spacing: 1px;
   text-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
 }
@@ -1816,43 +1882,17 @@ body, html {
   box-shadow: 0 0 12px rgba(255, 61, 0, 0.4);
 }
 
-/* CROSS-DEVICE SYNC TOOLBAR */
-.leaderboard-sync-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  width: 100%;
-  margin-bottom: 10px;
-  font-size: 12px;
-  color: #94a3b8;
+.lb-tab-btn.tab-leet.active {
+  background: radial-gradient(circle, rgba(255, 215, 0, 0.3) 0%, rgba(50, 40, 10, 0.9) 100%);
+  border-color: #ffd700;
+  color: #ffd700;
+  box-shadow: 0 0 14px rgba(255, 215, 0, 0.6);
 }
 
-.sync-info-label {
-  font-size: 11px;
-  color: #cbd5e1;
-}
-
-.sync-pill-btn {
-  background: rgba(30, 41, 59, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #e2e8f0;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.sync-pill-btn:hover {
-  background: rgba(0, 240, 255, 0.2);
-  border-color: #00e5ff;
-  color: #00f0ff;
-}
-
-.sync-pill-btn:active {
-  transform: scale(0.96);
+.rank-diff-leet {
+  color: #ffd700 !important;
+  font-weight: 800;
+  text-shadow: 0 0 10px rgba(255, 215, 0, 0.7);
 }
 
 .leaderboard-badge {

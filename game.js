@@ -548,75 +548,14 @@ class RankingManager {
     }
 
     // Zero-cost client-side difficulty filtering in memory:
-    if (diffFilter === 'HARD') {
+    if (diffFilter === 'LEET') {
+      return allRecords.filter(item => item.diff === 'LEET');
+    } else if (diffFilter === 'HARD') {
       return allRecords.filter(item => item.diff === '불수능');
     } else if (diffFilter === 'NORMAL') {
       return allRecords.filter(item => item.diff === '보통');
     }
     return allRecords;
-  }
-
-  exportSyncCode() {
-    try {
-      const list = this.getLocalRankings();
-      const payload = {
-        app: 'LEET_BOSS_GAME',
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        rankings: list
-      };
-      return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-    } catch (e) {
-      console.error("Export error:", e);
-      return '';
-    }
-  }
-
-  importAndMerge(code) {
-    if (!code || typeof code !== 'string') {
-      return { success: false, message: '올바른 코드를 입력해주세요.' };
-    }
-    try {
-      let jsonStr = '';
-      try {
-        jsonStr = decodeURIComponent(escape(atob(code.trim())));
-      } catch (e) {
-        jsonStr = code.trim();
-      }
-      const data = JSON.parse(jsonStr);
-      const incoming = Array.isArray(data) ? data : (data.rankings || []);
-      if (!Array.isArray(incoming) || incoming.length === 0) {
-        return { success: false, message: '가져올 유효한 기록 데이터가 없습니다.' };
-      }
-
-      const current = this.getLocalRankings();
-      let addedCount = 0;
-
-      for (const item of incoming) {
-        if (!item || !item.name || typeof item.timeSecs !== 'number') continue;
-        const exists = current.some(c => 
-          (c.name === item.name && Math.abs(c.timeSecs - item.timeSecs) < 0.05) || (c.id && c.id === item.id)
-        );
-        if (!exists) {
-          current.push({
-            id: item.id || ('local_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4)),
-            name: String(item.name).slice(0, 10),
-            timeSecs: parseFloat(item.timeSecs.toFixed(2)),
-            timeStr: item.timeStr || `${Math.floor(item.timeSecs)}s`,
-            diff: item.diff === '불수능' ? '불수능' : '보통',
-            parries: item.parries || 0,
-            date: item.date || new Date().toISOString().slice(0, 10).replace(/-/g, '.')
-          });
-          addedCount++;
-        }
-      }
-
-      current.sort((a, b) => a.timeSecs - b.timeSecs);
-      this.saveRankings(current.slice(0, 30));
-      return { success: true, count: addedCount, total: current.length };
-    } catch (err) {
-      return { success: false, message: '동기화 코드 해석 실패: 올바른 형식이 아닙니다.' };
-    }
   }
 
   async addScore(name, timeSecs, diff, parries) {
@@ -628,7 +567,7 @@ class RankingManager {
     const now = new Date();
     const dateStr = `${now.getFullYear()}.${(now.getMonth()+1).toString().padStart(2,'0')}.${now.getDate().toString().padStart(2,'0')}`;
     const cleanName = (name || '열혈수험생').trim().slice(0, 10);
-    const diffStr = diff === 'HARD' ? '불수능' : '보통';
+    const diffStr = diff === 'LEET' ? 'LEET' : (diff === 'HARD' ? '불수능' : '보통');
     const parryCount = parries || 0;
 
     // 1. Always save to local storage as fallback/cache
@@ -765,6 +704,16 @@ class BossGame {
     this.imgTriple3.src = 'assets/boss_triple_3.png';
     this.imgTriple4 = new Image();
     this.imgTriple4.src = 'assets/boss_triple_4.png';
+
+    // Golden Brain Full Accel 4-Stage Motion Sprites (브레인 풀악셀 컷씬 전 황금빛 4단 모션)
+    this.imgGolden1 = new Image();
+    this.imgGolden1.src = 'assets/boss_golden_1.png';
+    this.imgGolden2 = new Image();
+    this.imgGolden2.src = 'assets/boss_golden_2.png';
+    this.imgGolden3 = new Image();
+    this.imgGolden3.src = 'assets/boss_golden_3.png';
+    this.imgGolden4 = new Image();
+    this.imgGolden4.src = 'assets/boss_golden_4.png';
 
     // Game States: 'MENU', 'PLAYING', 'PAUSED', 'CUTSCENE', 'GAMEOVER', 'VICTORY'
     this.state = 'MENU';
@@ -950,7 +899,7 @@ class BossGame {
       });
     }
 
-    // Difficulty Toggle Button
+    // Difficulty Toggle Button (NORMAL -> HARD -> LEET -> NORMAL)
     const diffBtn = document.getElementById('menu-btn-diff');
     if (diffBtn) {
       diffBtn.addEventListener('click', () => {
@@ -959,6 +908,11 @@ class BossGame {
           document.getElementById('diff-text').innerText = '난이도: 불수능 (HARD)';
           document.getElementById('diff-text').style.color = '#ff3d00';
           this.addPopupText(this.width / 2, this.height * 0.4, "🔥 불수능 모드 활성화! 보스 HP & 난이도 증가!", "#ff3d00", 22);
+        } else if (this.difficulty === 'HARD') {
+          this.difficulty = 'LEET';
+          document.getElementById('diff-text').innerText = '난이도: LEET 시험 (LEET)';
+          document.getElementById('diff-text').style.color = '#ffd700';
+          this.addPopupText(this.width / 2, this.height * 0.4, "⚡👑 LEET 시험 모드 활성화! 보스 HP +50% & 5페이즈 브레인 풀악셀!", "#ffd700", 22);
         } else {
           this.difficulty = 'NORMAL';
           document.getElementById('diff-text').innerText = '난이도: 보통 (NORMAL)';
@@ -1063,68 +1017,6 @@ class BossGame {
         this.renderLeaderboard(null, diff);
       });
     });
-
-    // Cross-Device Sync Export Button
-    const syncExportBtn = document.getElementById('btn-sync-export');
-    if (syncExportBtn) {
-      syncExportBtn.addEventListener('click', async () => {
-        const code = this.rankingManager.exportSyncCode();
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          try {
-            await navigator.clipboard.writeText(code);
-            alert('📋 랭킹 동기화 코드가 클립보드에 복사되었습니다!\n\n다른 기기(스마트폰/태블릿)에서 [기록 가져오기/병합] 버튼을 눌러 붙여넣으면 즉시 순위표가 동기화됩니다.');
-          } catch (e) {
-            prompt('아래 동기화 코드를 복사하여 다른 기기에서 가져오기를 실행하세요:', code);
-          }
-        } else {
-          prompt('아래 동기화 코드를 복사하여 다른 기기에서 가져오기를 실행하세요:', code);
-        }
-      });
-    }
-
-    // Cross-Device Sync Import Modal Handlers
-    const syncImportBtn = document.getElementById('btn-sync-import');
-    const syncModal = document.getElementById('sync-import-modal');
-    const syncCodeInput = document.getElementById('sync-code-input');
-    const syncMsg = document.getElementById('sync-import-msg');
-
-    if (syncImportBtn && syncModal) {
-      syncImportBtn.addEventListener('click', () => {
-        if (syncCodeInput) syncCodeInput.value = '';
-        if (syncMsg) syncMsg.innerText = '';
-        syncModal.style.display = 'flex';
-      });
-    }
-
-    const cancelImportBtn = document.getElementById('btn-cancel-import');
-    if (cancelImportBtn && syncModal) {
-      cancelImportBtn.addEventListener('click', () => {
-        syncModal.style.display = 'none';
-      });
-    }
-
-    const confirmImportBtn = document.getElementById('btn-confirm-import');
-    if (confirmImportBtn && syncModal && syncCodeInput) {
-      confirmImportBtn.addEventListener('click', async () => {
-        const code = syncCodeInput.value.trim();
-        const res = this.rankingManager.importAndMerge(code);
-        if (res.success) {
-          if (syncMsg) {
-            syncMsg.style.color = '#3ecf8e';
-            syncMsg.innerText = `✅ 성공! ${res.count}개의 새로운 기록이 병합되었습니다.`;
-          }
-          setTimeout(() => {
-            syncModal.style.display = 'none';
-            this.renderLeaderboard();
-          }, 700);
-        } else {
-          if (syncMsg) {
-            syncMsg.style.color = '#ff5252';
-            syncMsg.innerText = `❌ ${res.message}`;
-          }
-        }
-      });
-    }
 
     // Supabase Settings Modal Handlers
     const sbSettingsBtn = document.getElementById('btn-supabase-settings');
@@ -1406,8 +1298,7 @@ class BossGame {
     this.stats = { parries: 0 };
 
     // Apply difficulty
-    const isHard = this.difficulty === 'HARD';
-    this.boss.maxHp = isHard ? 1200 : 1000;
+    this.boss.maxHp = this.difficulty === 'LEET' ? 1800 : (this.difficulty === 'HARD' ? 1200 : 1000);
     this.boss.hp = this.boss.maxHp;
 
     this.player.hp = this.player.maxHp;
@@ -1561,7 +1452,7 @@ class BossGame {
       else if (rank === 2) medalHtml = `<span class="medal-2">🥈 2위</span>`;
       else if (rank === 3) medalHtml = `<span class="medal-3">🥉 3위</span>`;
 
-      const diffClass = entry.diff === '불수능' ? 'rank-diff-hard' : 'rank-diff-normal';
+      const diffClass = entry.diff === 'LEET' ? 'rank-diff-leet' : (entry.diff === '불수능' ? 'rank-diff-hard' : 'rank-diff-normal');
       const isHighlighted = highlightId && entry.id === highlightId;
       const highlightClass = isHighlighted ? 'row-highlight' : '';
 
@@ -2181,6 +2072,160 @@ class BossGame {
         type: 'passage'
       });
       this.audio.playBossShoot();
+    }
+  }
+
+  bossAttackPhase5() {
+    // FINAL PHASE 5: BRAIN FULL ACCEL & 리트냥이 (LEET CAT) SUPREME BATTLE
+    const cycle = Math.floor(this.time / 45) % 4;
+    const subTick = this.time % 45;
+
+    // Periodic Divine Golden Pulse (1.6s마다 브레인 풀악셀 황금 심연 파동)
+    if (this.time % 80 === 0) {
+      this.audio.playHeartBeat();
+      this.screenShake = 16;
+      this.createShockwave(this.boss.x, this.boss.y, '#ffd700', 500, 8);
+      this.createShockwave(this.boss.x, this.boss.y, '#ffffff', 380, 6);
+      this.addPopupText(this.boss.x, this.boss.y - 85, "✨ 브레인 풀악셀 황금 파동!", "#ffd700", 28);
+
+      // Expanding 32-way holy golden paw bullet vortex
+      for (let i = 0; i < 32; i++) {
+        const a = (i * Math.PI * 2) / 32;
+        const col = (i % 2 === 0) ? '#ffd700' : '#ffffff';
+        this.bossBullets.push({
+          x: this.boss.x,
+          y: this.boss.y,
+          vx: Math.cos(a) * 5.8,
+          vy: Math.sin(a) * 5.8,
+          radius: 12,
+          color: col,
+          glow: '#ffea00',
+          label: '🐾',
+          type: 'catpaw'
+        });
+      }
+    }
+
+    // Pattern 1: 🐾 냥냥 젤리 펀치 & 삼단 스크래치 난무 (3단 쾌속 발톱 참격)
+    if (cycle === 0 && subTick % 10 === 0) {
+      const step = Math.floor(subTick / 10);
+      const labels = ['냥!', '냥냥!', '냥냥냥! 🐾'];
+      const text = labels[step % 3];
+      const targetAngle = Math.atan2(this.player.y - this.boss.y, this.player.x - this.boss.x);
+      
+      this.addPopupText(this.boss.x + (Math.random() - 0.5) * 50, this.boss.y - 60, text, '#ffd700', 22);
+      this.audio.playBossShoot();
+
+      // Sweeping claw slash fan (5 claw blades)
+      for (let k = -2; k <= 2; k++) {
+        const a = targetAngle + k * 0.16;
+        this.bossBullets.push({
+          x: this.boss.x,
+          y: this.boss.y,
+          vx: Math.cos(a) * 8.5,
+          vy: Math.sin(a) * 8.5,
+          radius: 14,
+          color: '#ffd700',
+          glow: '#fff',
+          label: '⚡',
+          type: 'catclaw'
+        });
+      }
+    }
+
+    // Pattern 2: 🐟 츄르(Churu) 마약 캣닢 유혹 & 16방향 냥발 폭풍
+    if (cycle === 1 && subTick === 12) {
+      this.addPopupText(this.boss.x, this.boss.y - 75, "🐟 츄르 & 캣닢 유혹 투척! 🐾", "#ff9800", 24);
+      this.audio.playExplosion();
+
+      // Launch 3 bouncing Churu treats across the field
+      for (let c = -1; c <= 1; c++) {
+        const tx = this.player.x + c * 140;
+        const ty = this.player.y + (Math.random() - 0.5) * 80;
+        const angle = Math.atan2(ty - this.boss.y, tx - this.boss.x);
+        this.bossBullets.push({
+          x: this.boss.x,
+          y: this.boss.y,
+          vx: Math.cos(angle) * 6.5,
+          vy: Math.sin(angle) * 6.5,
+          radius: 18,
+          label: c === 0 ? '🐟[특급츄르]' : '🌿[마약캣닢]',
+          color: '#ff9800',
+          glow: '#ffd700',
+          type: 'churu'
+        });
+      }
+
+      // Simultaneously burst a 16-way radial paw ring
+      for (let p = 0; p < 16; p++) {
+        const pa = (p * Math.PI * 2) / 16;
+        this.bossBullets.push({
+          x: this.boss.x,
+          y: this.boss.y,
+          vx: Math.cos(pa) * 5.2,
+          vy: Math.sin(pa) * 5.2,
+          radius: 12,
+          label: '🐾',
+          color: '#ffea00',
+          glow: '#fff',
+          type: 'catpaw'
+        });
+      }
+    }
+
+    // Pattern 3: 📜 법전 난무 & 냥냥 판례 메테오 (LEET 최강 법전 낙하)
+    if (cycle === 2 && subTick % 11 === 0) {
+      const codebooks = ['[민법전]', '[형법전]', '[헌법전]', '[냥법전]', '[로스쿨판례]'];
+      const chosen = codebooks[Math.floor(Math.random() * codebooks.length)];
+      const rx = Math.random() * this.width;
+
+      this.bossBullets.push({
+        x: rx,
+        y: -15,
+        vx: (this.player.x - rx) * 0.022,
+        vy: 8.2,
+        radius: 26,
+        label: chosen,
+        color: '#ffd700',
+        textColor: '#000000',
+        glow: '#ffffff',
+        type: 'codebook'
+      });
+      this.audio.playExplosion();
+    }
+
+    // Pattern 4: ⚡ 광속 냥냥 텔레포트 7단 냥냥권 기습 (Hyperspeed Cat Pounce)
+    if (cycle === 3 && subTick === 10) {
+      // Teleport close to or behind player
+      const destX = Math.max(60, Math.min(this.width - 60, this.player.x + (Math.random() < 0.5 ? -130 : 130)));
+      const destY = Math.max(80, Math.min(this.height * 0.55, this.player.y - 120));
+
+      this.teleportBossTo(
+        destX,
+        destY,
+        () => {
+          this.addPopupText(this.boss.x, this.boss.y - 70, "⚡ 냐옹~! 광속 냥냥권 기습! 🐾", "#ffd700", 25);
+          const baseAngle = Math.atan2(this.player.y - this.boss.y, this.player.x - this.boss.x);
+
+          // 7-Fold Golden Beam Laser Barrage
+          for (let i = -3; i <= 3; i++) {
+            const a = baseAngle + i * 0.12;
+            this.bossBullets.push({
+              x: this.boss.x,
+              y: this.boss.y,
+              vx: Math.cos(a) * 11.5,
+              vy: Math.sin(a) * 11.5,
+              radius: 11,
+              color: '#ffd700',
+              glow: '#ffffff',
+              label: '🐾',
+              type: 'catpaw'
+            });
+          }
+          this.audio.playLaser();
+          this.screenShake = 14;
+        }
+      );
     }
   }
 
@@ -2917,7 +2962,7 @@ class BossGame {
 
           this.phase = 3;
           this.boss.phase = 3;
-          this.boss.maxHp = this.difficulty === 'HARD' ? 1800 : 1500;
+          this.boss.maxHp = this.difficulty === 'LEET' ? 2700 : (this.difficulty === 'HARD' ? 1800 : 1500);
           this.boss.hp = this.boss.maxHp;
           this.boss.isCutsceneLocked = false;
           this.boss.isTeleporting = false;
@@ -3102,8 +3147,8 @@ class BossGame {
         // Phase 4 activation
         this.phase = 4;
         this.boss.phase = 4;
-        this.boss.maxHp = 1500;
-        this.boss.hp = 1500; // Refill HP for the ultimate final phase!
+        this.boss.maxHp = this.difficulty === 'LEET' ? 2250 : 1500;
+        this.boss.hp = this.boss.maxHp; // Refill HP for the ultimate phase!
         this.boss.isCutsceneLocked = false;
         this.boss.isTeleporting = false;
         this.boss.teleportState = 'IDLE';
@@ -3121,7 +3166,7 @@ class BossGame {
         // Update HUD for Triple Accel
         document.getElementById('boss-name-text').innerText = '최강의 리트냥이 (트리플 악셀)';
         const badge = document.getElementById('boss-badge');
-        badge.innerText = 'PHASE 4: 트리플 악셀 (불수능)';
+        badge.innerText = this.difficulty === 'LEET' ? 'PHASE 4: 트리플 악셀 (LEET)' : 'PHASE 4: 트리플 악셀 (불수능)';
         badge.style.borderColor = '#d500f9';
         badge.style.color = '#e040fb';
         badge.style.textShadow = '0 0 14px #d500f9';
@@ -3129,6 +3174,188 @@ class BossGame {
 
         this.audio.startBGM(4);
         this.addPopupText(this.boss.x, this.boss.y - 80, "트리플 악셀 각성 완료!!", "#e040fb", 40);
+      }, 2800);
+    }, 2000);
+  }
+
+  triggerGoldenAccelCutscene() {
+    this.boss.isCutsceneLocked = true;
+    this.state = 'CUTSCENE';
+    this.audio.stopBGM();
+
+    // Clear projectiles & cameras
+    this.bossBullets = [];
+    this.playerBullets = [];
+    this.surveillanceCameras = [];
+
+    // Reset teleport state
+    this.boss.isTeleporting = false;
+    this.boss.teleportState = 'IDLE';
+    this.boss.teleportTimer = 0;
+    this.boss.teleportDest = null;
+    this.boss.teleportOnLand = null;
+    this.boss.teleportAlpha = 1.0;
+
+    // In-game 4-Stage Pre-Cutscene Motion Sequence (0.5s per motion = total 2.0s)
+    this.cutscenePrePhase = 'GOLDEN';
+    this.cutscenePreStage = 1;
+
+    // Stage 1 (0.0s): 황금빛 초월 의식 집중
+    this.targetCameraZoom = 2.7;
+    this.targetCameraFocusX = this.boss.x;
+    this.targetCameraFocusY = this.boss.y - 25;
+    this.screenShake = 12;
+    this.audio.playTensionRiser();
+    this.createShockwave(this.boss.x, this.boss.y, '#ffd700', 260, 12);
+    this.addPopupText(this.boss.x, this.boss.y - 95, "✨ 황금빛 초월 의식 집중... (1/4)", "#ffd700", 24);
+
+    // Spawn convergence particles: Holy Gold + Pure Amber + Celestial White
+    for (let i = 0; i < 45; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 180 + Math.random() * 120;
+      const col = (i % 3 === 0) ? '#ffd700' : (i % 3 === 1 ? '#fff9c4' : '#ffab00');
+      this.particles.push({
+        x: this.boss.x + Math.cos(ang) * dist,
+        y: (this.boss.y - 25) + Math.sin(ang) * dist,
+        vx: -Math.cos(ang) * (dist / 14),
+        vy: -Math.sin(ang) * (dist / 14),
+        radius: 3 + Math.random() * 5,
+        color: col,
+        life: 20,
+        maxLife: 20
+      });
+    }
+
+    // Stage 2 (0.5s): 황금 뇌파 절대 공명
+    setTimeout(() => {
+      this.cutscenePreStage = 2;
+      this.screenShake = 18;
+      this.createShockwave(this.boss.x, this.boss.y + 40, '#ffd700', 320, 16);
+      this.addPopupText(this.boss.x, this.boss.y - 95, "✨ 황금 뇌파 절대 공명! (2/4)", "#ffea00", 26);
+
+      for (let i = 0; i < 30; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const d = 30 + Math.random() * 70;
+        const col = (i % 3 === 0) ? '#ffd700' : (i % 3 === 1 ? '#ffffff' : '#ffb300');
+        this.particles.push({
+          x: this.boss.x + Math.cos(a) * d,
+          y: this.boss.y + 40 + Math.sin(a) * (d * 0.4),
+          vx: Math.cos(a) * 4.5,
+          vy: Math.sin(a) * 2.2,
+          radius: Math.random() * 4 + 2,
+          color: col,
+          glow: '#ffffff',
+          life: 18,
+          maxLife: 18
+        });
+      }
+    }, 500);
+
+    // Stage 3 (1.0s): 브레인 풀악셀 영혼 점화
+    setTimeout(() => {
+      this.cutscenePreStage = 3;
+      this.screenShake = 25;
+      this.audio.playTripleAccelRoar();
+      this.triggerFlash(0.7);
+      this.createShockwave(this.boss.x, this.boss.y, '#ffab00', 420, 18);
+      this.addPopupText(this.boss.x, this.boss.y - 95, "✨ 브레인 풀악셀 영혼 점화! (3/4)", "#ffab00", 28);
+
+      for (let i = 0; i < 45; i++) {
+        const col = (i % 3 === 0) ? '#ffd700' : (i % 3 === 1 ? '#fff59d' : '#ff9100');
+        this.particles.push({
+          x: this.boss.x + (Math.random() - 0.5) * 70,
+          y: this.boss.y + 40 - Math.random() * 130,
+          vx: (Math.random() - 0.5) * 7,
+          vy: -Math.random() * 9 - 3,
+          radius: Math.random() * 6 + 3,
+          color: col,
+          glow: '#ffd700',
+          life: 24,
+          maxLife: 24
+        });
+      }
+    }, 1000);
+
+    // Stage 4 (1.5s): 브레인 풀악셀 개안!! 황금 캘리그래피 & 대폭발
+    setTimeout(() => {
+      this.cutscenePreStage = 4;
+      this.screenShake = 35;
+      this.triggerFlash(0.95);
+      this.createShockwave(this.boss.x, this.boss.y, '#ffd700', 580, 24);
+      this.addPopupText(this.boss.x, this.boss.y - 95, "👑✨ 브레인 풀악셀 개안!! (4/4) ✨👑", "#ffffff", 36);
+
+      for (let i = 0; i < 60; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = Math.random() * 11 + 4;
+        const col = (i % 3 === 0) ? '#ffd700' : (i % 3 === 1 ? '#ffffff' : '#ffab00');
+        this.particles.push({
+          x: this.boss.x,
+          y: this.boss.y - 20,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          radius: Math.random() * 7 + 3,
+          color: col,
+          glow: '#ffd700',
+          life: 28,
+          maxLife: 28
+        });
+      }
+    }, 1500);
+
+    // Stage 5 (2.0s): 풀스크린 브레인 풀악셀 컷씬 레이어로 전환!
+    setTimeout(() => {
+      this.cutscenePrePhase = null;
+
+      const layer = document.getElementById('cutscene-layer');
+      const goldenCutscene = document.getElementById('golden-accel-cutscene');
+
+      layer.classList.add('active');
+      goldenCutscene.style.display = 'flex';
+
+      this.audio.playTripleAccelRoar();
+      this.triggerFlash(0.95);
+      this.screenShake = 38;
+
+      // Stage 6: Return to Arena as Phase 5 (FINAL PHASE)
+      setTimeout(() => {
+        this.triggerFlash(1.0);
+        this.screenShake = 32;
+        this.createShockwave(this.boss.x, this.boss.y, '#ffd700', 600, 22);
+        this.createShockwave(this.boss.x, this.boss.y, '#ffffff', 420, 16);
+
+        layer.classList.remove('active');
+        goldenCutscene.style.display = 'none';
+
+        // Phase 5 activation
+        this.phase = 5;
+        this.boss.phase = 5;
+        this.boss.maxHp = 2000;
+        this.boss.hp = 2000; // Refill HP for Final Phase 5
+        this.boss.isCutsceneLocked = false;
+        this.boss.isTeleporting = false;
+        this.boss.teleportState = 'IDLE';
+        this.boss.teleportTimer = 0;
+        this.boss.teleportDest = null;
+        this.boss.teleportOnLand = null;
+        this.boss.teleportAlpha = 1.0;
+        this.state = 'PLAYING';
+
+        // Camera returns smoothly
+        this.targetCameraZoom = 1.0;
+        this.targetCameraFocusX = this.width / 2;
+        this.targetCameraFocusY = this.height / 2;
+
+        // Update HUD for Brain Full Accel
+        document.getElementById('boss-name-text').innerText = '최강의 리트냥이 (브레인 풀악셀)';
+        const badge = document.getElementById('boss-badge');
+        badge.innerText = 'FINAL PHASE 5: 브레인 풀악셀 (LEET)';
+        badge.style.borderColor = '#ffd700';
+        badge.style.color = '#ffd700';
+        badge.style.textShadow = '0 0 16px #ffd700';
+        document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #ffd700 0%, #ffab00 50%, #ffffff 100%)';
+
+        this.audio.startBGM(4);
+        this.addPopupText(this.boss.x, this.boss.y - 80, "✨👑 브레인 풀악셀 최종 강림! 👑✨", "#ffd700", 42);
       }, 2800);
     }, 2000);
   }
@@ -3441,8 +3668,8 @@ class BossGame {
 
       this.bossAttackPhase3();
 
-      // 불수능 모드(HARD)에서 3페이즈 50% HP 도달 시 -> 4페이즈 (트리플 악셀) 각성!
-      if (this.difficulty === 'HARD' && b.hp <= b.maxHp * 0.5) {
+      // 불수능 모드(HARD) 및 LEET 시험 모드(LEET)에서 3페이즈 50% HP 도달 시 -> 4페이즈 (트리플 악셀) 각성!
+      if ((this.difficulty === 'HARD' || this.difficulty === 'LEET') && b.hp <= b.maxHp * 0.5) {
         this.triggerTripleAccelCutscene();
       } else if (b.hp <= 0) {
         b.hp = 0;
@@ -3466,7 +3693,32 @@ class BossGame {
 
       this.bossAttackPhase4();
 
-      // Final Victory when Phase 4 Triple Accel is defeated!
+      // LEET 난이도에서 4페이즈 50% HP 이하 도달 시 -> 5페이즈 (브레인 풀악셀) 각성!
+      if (this.difficulty === 'LEET' && b.hp <= b.maxHp * 0.5) {
+        this.triggerGoldenAccelCutscene();
+      } else if (b.hp <= 0) {
+        b.hp = 0;
+        this.triggerVictory();
+      }
+    } else if (this.phase === 5) {
+      // Continuous Golden Accel Holy Flames (Holy Gold + White + Amber)
+      for (let k = 0; k < 5; k++) {
+        const col = (k % 3 === 0) ? '#ffd700' : (k % 3 === 1 ? '#fff9c4' : '#ffab00');
+        this.particles.push({
+          x: b.x + (Math.random() - 0.5) * 85,
+          y: b.y + b.hoverHeight + (Math.random() - 0.5) * 130 + 20,
+          vx: (Math.random() - 0.5) * 4.5,
+          vy: -Math.random() * 7 - 2.5,
+          radius: Math.random() * 7 + 2,
+          color: col,
+          life: 32,
+          maxLife: 32
+        });
+      }
+
+      this.bossAttackPhase5();
+
+      // Final Victory when Phase 5 Brain Full Accel is defeated!
       if (b.hp <= 0) {
         b.hp = 0;
         this.triggerVictory();
@@ -3499,7 +3751,10 @@ class BossGame {
       const dist = Math.hypot(pb.x - this.boss.x, pb.y - (this.boss.y + this.boss.hoverHeight));
       if (dist < this.boss.radius + pb.radius) {
         if (!this.boss.isCutsceneLocked && this.boss.teleportState !== 'VANISHED') {
-          const dmg = pb.damage;
+          let dmg = pb.damage;
+          if (this.difficulty === 'LEET' && pb.isCheckmark) {
+            dmg = Math.max(1, Math.round(dmg * 0.25)); // LEET 난이도: 패링 반사 데미지 75% 감소
+          }
           this.boss.hp -= dmg;
           this.audio.playPenShot();
 
@@ -3720,8 +3975,16 @@ class BossGame {
     if (timeEl) timeEl.innerText = this.formatPreciseTime(elapsedSecs);
     if (parryEl) parryEl.innerText = `${this.stats.parries}회`;
     if (diffEl) {
-      diffEl.innerText = this.difficulty === 'HARD' ? '불수능 (HARD)' : '보통 (NORMAL)';
-      diffEl.style.color = this.difficulty === 'HARD' ? '#ff3d00' : '#69f0ae';
+      if (this.difficulty === 'LEET') {
+        diffEl.innerText = 'LEET 시험 (LEET)';
+        diffEl.style.color = '#ffd700';
+      } else if (this.difficulty === 'HARD') {
+        diffEl.innerText = '불수능 (HARD)';
+        diffEl.style.color = '#ff3d00';
+      } else {
+        diffEl.innerText = '보통 (NORMAL)';
+        diffEl.style.color = '#69f0ae';
+      }
     }
 
     // Reset registration form
@@ -3997,9 +4260,10 @@ class BossGame {
     // Realistic Full-Body Sprite Selection by Phase
     let fullBodyImg = this.imgFullBodyP1;
     if (this.phase === 2) fullBodyImg = this.imgFullBodyP2;
-    if (this.phase >= 3) fullBodyImg = this.imgFullBodyP3;
+    if (this.phase === 3 || this.phase === 4) fullBodyImg = this.imgFullBodyP3;
+    if (this.phase === 5) fullBodyImg = this.imgGolden4;
 
-    // Pre-Cutscene 4-Stage Awakening Motion Rendering (Brain Accel & Heart Accel)
+    // Pre-Cutscene 4-Stage Awakening Motion Rendering (Brain Accel, Heart Accel, Triple Accel, Golden Full Accel)
     if (this.cutscenePrePhase) {
       // Ground shadow
       this.ctx.save();
@@ -4062,6 +4326,22 @@ class BossGame {
           sw = 150; sh = 240; sx = -75; sy = -80;
         } else if (this.cutscenePreStage === 4) {
           sprite = this.imgTriple4;
+          sw = 182; sh = 250; sx = -91; sy = -86;
+        }
+      } else if (this.cutscenePrePhase === 'GOLDEN') {
+        this.ctx.shadowColor = '#ffd700';
+        this.ctx.shadowBlur = 32 + this.cutscenePreStage * 6;
+        if (this.cutscenePreStage === 1) {
+          sprite = this.imgGolden1;
+          sw = 138; sh = 230; sx = -69; sy = -74;
+        } else if (this.cutscenePreStage === 2) {
+          sprite = this.imgGolden2;
+          sw = 154; sh = 222; sx = -77; sy = -70;
+        } else if (this.cutscenePreStage === 3) {
+          sprite = this.imgGolden3;
+          sw = 150; sh = 240; sx = -75; sy = -80;
+        } else if (this.cutscenePreStage === 4) {
+          sprite = this.imgGolden4;
           sw = 182; sh = 250; sx = -91; sy = -86;
         }
       }
@@ -4267,6 +4547,25 @@ class BossGame {
       this.ctx.arc(0, 20, 120, (Math.PI * 4) / 3, Math.PI * 2);
       this.ctx.stroke();
       this.ctx.restore();
+    } else if (this.phase === 5) {
+      // Phase 5: Divine Brain Full Accel Holy Golden Halo
+      this.ctx.save();
+      this.ctx.rotate(b.auraAngle * 3.0);
+      this.ctx.lineWidth = 6;
+      this.ctx.strokeStyle = '#ffd700';
+      this.ctx.shadowColor = '#ffab00';
+      this.ctx.shadowBlur = 36;
+      this.ctx.beginPath();
+      this.ctx.arc(0, 20, 125, 0, Math.PI * 2);
+      this.ctx.stroke();
+
+      // Secondary radiant white inner ring
+      this.ctx.lineWidth = 2.5;
+      this.ctx.strokeStyle = '#ffffff';
+      this.ctx.beginPath();
+      this.ctx.arc(0, 20, 105, 0, Math.PI * 2);
+      this.ctx.stroke();
+      this.ctx.restore();
     }
 
     // --- B. DRAW REALISTIC FULL-BODY SPRITE (배경이 투명하게 정제된 실사 전신) ---
@@ -4286,6 +4585,9 @@ class BossGame {
       } else if (this.phase === 4) {
         this.ctx.shadowColor = '#d500f9';
         this.ctx.shadowBlur = 32;
+      } else if (this.phase === 5) {
+        this.ctx.shadowColor = '#ffd700';
+        this.ctx.shadowBlur = 40;
       }
       this.ctx.drawImage(fullBodyImg, spriteX, spriteY, spriteW, spriteH);
       this.ctx.restore();
@@ -4303,7 +4605,7 @@ class BossGame {
       this.ctx.arc(1, 25.5, 28, 0, Math.PI * 2);
       this.ctx.fill();
 
-    } else if (this.phase === 3) {
+    } else if (this.phase >= 3) {
       // 1. Dual Books Glow: Left Book Cyan, Right Book Molten Orange
       const dualPulse = 0.7 + Math.sin(this.time * 0.14) * 0.3;
       // Left Book: Cyan Brain
@@ -4341,8 +4643,8 @@ class BossGame {
         const fx = -45 + i * 28 + Math.sin(this.time * 0.2 + i) * 6;
         const fy = 60 + Math.cos(this.time * 0.15 + i) * 8;
         const fGrad = this.ctx.createRadialGradient(fx, fy, 2, fx, fy - 18, 22);
-        fGrad.addColorStop(0, this.phase === 4 ? 'rgba(238, 130, 238, 0.7)' : 'rgba(255, 230, 100, 0.7)');
-        fGrad.addColorStop(0.4, this.phase === 4 ? 'rgba(147, 0, 211, 0.6)' : 'rgba(255, 80, 0, 0.5)');
+        fGrad.addColorStop(0, this.phase === 5 ? 'rgba(255, 255, 220, 0.85)' : (this.phase === 4 ? 'rgba(238, 130, 238, 0.7)' : 'rgba(255, 230, 100, 0.7)'));
+        fGrad.addColorStop(0.4, this.phase === 5 ? 'rgba(255, 215, 0, 0.75)' : (this.phase === 4 ? 'rgba(147, 0, 211, 0.6)' : 'rgba(255, 80, 0, 0.5)'));
         fGrad.addColorStop(1, 'transparent');
         this.ctx.fillStyle = fGrad;
         this.ctx.beginPath();
@@ -4363,6 +4665,20 @@ class BossGame {
         this.ctx.arc(23.8, -6.1, 34 * voidPulse, 0, Math.PI * 2);
         this.ctx.fill();
       }
+
+      // 5. Phase 5: Divine Brain Full Accel Golden Solar Flare Core
+      if (this.phase === 5) {
+        const goldPulse = 1.0 + Math.sin(this.time * 0.25) * 0.35;
+        const gGrad = this.ctx.createRadialGradient(23.8, -6.1, 2, 23.8, -6.1, 38 * goldPulse);
+        gGrad.addColorStop(0, '#ffffff');
+        gGrad.addColorStop(0.35, '#fff59d');
+        gGrad.addColorStop(0.7, '#ffd700');
+        gGrad.addColorStop(1, 'transparent');
+        this.ctx.fillStyle = gGrad;
+        this.ctx.beginPath();
+        this.ctx.arc(23.8, -6.1, 38 * goldPulse, 0, Math.PI * 2);
+        this.ctx.fill();
+      }
     }
 
     this.ctx.restore(); // End Boss Main Transform
@@ -4371,10 +4687,12 @@ class BossGame {
     if (this.phase >= 2 && b.eyeTrail.length > 0) {
       this.ctx.save();
       for (const et of b.eyeTrail) {
-        this.ctx.fillStyle = this.phase === 4
-          ? `rgba(213, 0, 249, ${et.alpha})`
-          : (this.phase === 3 ? `rgba(255, 120, 0, ${et.alpha})` : `rgba(0, 240, 255, ${et.alpha})`);
-        this.ctx.shadowColor = this.phase === 4 ? '#d500f9' : (this.phase === 3 ? '#ff3700' : '#00f0ff');
+        this.ctx.fillStyle = this.phase === 5
+          ? `rgba(255, 215, 0, ${et.alpha})`
+          : (this.phase === 4
+            ? `rgba(213, 0, 249, ${et.alpha})`
+            : (this.phase === 3 ? `rgba(255, 120, 0, ${et.alpha})` : `rgba(0, 240, 255, ${et.alpha})`));
+        this.ctx.shadowColor = this.phase === 5 ? '#ffd700' : (this.phase === 4 ? '#d500f9' : (this.phase === 3 ? '#ff3700' : '#00f0ff'));
         this.ctx.shadowBlur = 14;
         this.ctx.beginPath();
         this.ctx.arc(et.x, et.y, et.size, 0, Math.PI * 2);
@@ -4392,7 +4710,11 @@ class BossGame {
     this.ctx.shadowBlur = 8;
     const title = this.phase === 1 
       ? "LEET 만점자 (통상 폼)" 
-      : (this.phase === 2 ? "⚡ 브레인 악셀 (각성 폼) ⚡" : (this.phase === 3 ? "🔥 브레인 + 하트 듀얼 악셀 (최강 폼) 🔥" : "👑 초월 : 트리플 악셀 (절대 심연) 👑"));
+      : (this.phase === 2
+        ? "⚡ 브레인 악셀 (각성 폼) ⚡"
+        : (this.phase === 3
+          ? "🔥 브레인 + 하트 듀얼 악셀 (최강 폼) 🔥"
+          : (this.phase === 4 ? "👑 초월 : 트리플 악셀 (절대 심연) 👑" : "✨👑 신화적 지성 : 브레인 풀악셀 (LEET) 👑✨")));
     this.ctx.fillText(title, b.x, hoverY - 84);
     this.ctx.restore();
 
@@ -4553,6 +4875,57 @@ class BossGame {
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'middle';
         this.ctx.fillText(b.label, 0, 1);
+
+      } else if (b.type === 'codebook') {
+        // LEET Legal Codebook Meteor Bullet
+        this.ctx.font = 'bold 13px "Noto Sans KR"';
+        const txtWidth = this.ctx.measureText(b.label).width;
+        this.ctx.fillStyle = '#1e293b';
+        this.ctx.shadowColor = '#ffd700';
+        this.ctx.shadowBlur = 14;
+        this.ctx.fillRect(-txtWidth / 2 - 10, -15, txtWidth + 20, 30);
+
+        this.ctx.strokeStyle = '#ffd700';
+        this.ctx.lineWidth = 2;
+        this.ctx.strokeRect(-txtWidth / 2 - 10, -15, txtWidth + 20, 30);
+
+        this.ctx.fillStyle = '#ffd700';
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'middle';
+        this.ctx.fillText(b.label, 0, 0);
+
+      } else if (b.type === 'churu') {
+        // Churu / Catnip Bait Bullet
+        this.ctx.font = 'bold 12px "Noto Sans KR"';
+        const txtWidth = this.ctx.measureText(b.label).width;
+        this.ctx.fillStyle = '#e65100';
+        this.ctx.shadowColor = '#ffab00';
+        this.ctx.shadowBlur = 12;
+        this.ctx.fillRect(-txtWidth / 2 - 6, -12, txtWidth + 12, 24);
+
+        this.ctx.strokeStyle = '#fff';
+        this.ctx.lineWidth = 1.5;
+        this.ctx.strokeRect(-txtWidth / 2 - 6, -12, txtWidth + 12, 24);
+
+        this.ctx.fillStyle = '#fff';
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'middle';
+        this.ctx.fillText(b.label, 0, 0);
+
+      } else if (b.type === 'catpaw' || b.type === 'catclaw') {
+        // Golden Cat Paw / Claw Bullet
+        this.ctx.fillStyle = b.color;
+        this.ctx.shadowColor = b.glow || '#ffd700';
+        this.ctx.shadowBlur = 16;
+        this.ctx.beginPath();
+        this.ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        this.ctx.fillStyle = b.color === '#ffffff' ? '#b8860b' : '#1a1a1a';
+        this.ctx.font = 'bold 13px "Noto Sans KR"';
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'middle';
+        this.ctx.fillText(b.label || '🐾', 0, 0);
 
       } else {
         // Standard Energy Bullet / Laser / Proposition
