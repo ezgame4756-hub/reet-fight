@@ -437,6 +437,12 @@ body, html {
   backdrop-filter: blur(5px);
 }
 
+#golden-accel-cutscene {
+  display: none;
+  background: radial-gradient(circle at center, rgba(60, 45, 5, 0.95) 0%, rgba(20, 14, 2, 0.98) 55%, rgba(5, 3, 0, 0.99) 100%);
+  backdrop-filter: blur(5px);
+}
+
 /* 1. TOP ZONE (상단 20% 전용 구역 - 레터박스 간섭 방지 및 클리핑 방지) */
 .cutscene-top-zone {
   width: 100%;

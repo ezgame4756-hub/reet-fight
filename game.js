@@ -1292,6 +1292,14 @@ class BossGame {
     document.getElementById('leaderboard-modal').style.display = 'none';
     document.getElementById('ui-layer').style.display = 'flex';
 
+    // Reset Cutscene Layer & Stages
+    const cutsceneLayer = document.getElementById('cutscene-layer');
+    if (cutsceneLayer) cutsceneLayer.classList.remove('active');
+    ['brain-accel-cutscene', 'heart-accel-cutscene', 'triple-accel-cutscene', 'golden-accel-cutscene'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+
     this.state = 'PLAYING';
     this.phase = 1;
     this.battleStartTime = Date.now();
@@ -2591,8 +2599,26 @@ class BossGame {
   }
 
   // ============================================================================
-  // 6. CUTSCENES: BRAIN ACCEL & HEART ACCEL
+  // 6. CUTSCENES: BRAIN ACCEL, HEART ACCEL, TRIPLE ACCEL & GOLDEN ACCEL
   // ============================================================================
+  showCutsceneStage(stageId) {
+    const layer = document.getElementById('cutscene-layer');
+    if (layer) layer.classList.add('active');
+    ['brain-accel-cutscene', 'heart-accel-cutscene', 'triple-accel-cutscene', 'golden-accel-cutscene'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = (id === stageId) ? 'flex' : 'none';
+    });
+  }
+
+  hideAllCutscenes() {
+    const layer = document.getElementById('cutscene-layer');
+    if (layer) layer.classList.remove('active');
+    ['brain-accel-cutscene', 'heart-accel-cutscene', 'triple-accel-cutscene', 'golden-accel-cutscene'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+  }
+
   triggerBrainAccelCutscene() {
     this.boss.isCutsceneLocked = true;
     this.state = 'CUTSCENE';
@@ -2716,11 +2742,7 @@ class BossGame {
     setTimeout(() => {
       this.cutscenePrePhase = null;
 
-      const layer = document.getElementById('cutscene-layer');
-      const brainCutscene = document.getElementById('brain-accel-cutscene');
-
-      layer.classList.add('active');
-      brainCutscene.style.display = 'flex';
+      this.showCutsceneStage('brain-accel-cutscene');
 
       this.audio.playBrainAccelRoar();
       this.triggerFlash(0.7);
@@ -2732,8 +2754,7 @@ class BossGame {
         this.screenShake = 22;
         this.createShockwave(this.boss.x, this.boss.y, '#00e5ff', 420, 18);
 
-        layer.classList.remove('active');
-        brainCutscene.style.display = 'none';
+        this.hideAllCutscenes();
 
         // Transition boss to Phase 2
         this.phase = 2;
@@ -2787,15 +2808,12 @@ class BossGame {
     // =========================================================================
     // STEP 1: 심정지 연출 (COLLAPSE & ECG FLATLINE)
     // =========================================================================
-    const layer = document.getElementById('cutscene-layer');
-    const heartCutscene = document.getElementById('heart-accel-cutscene');
     const collapseContainer = document.getElementById('collapse-container');
     const ecgContainer = document.getElementById('ecg-container');
     const heartAwakening = document.getElementById('heart-awakening');
     const narrationBanner = document.getElementById('narration-banner');
 
-    layer.classList.add('active');
-    heartCutscene.style.display = 'flex';
+    this.showCutsceneStage('heart-accel-cutscene');
     if (collapseContainer) collapseContainer.style.display = 'flex';
     if (ecgContainer) ecgContainer.style.display = 'none';
     if (heartAwakening) heartAwakening.style.display = 'none'; // 하트 악셀 구 컷씬 제거
@@ -2849,8 +2867,7 @@ class BossGame {
       // =======================================================================
       setTimeout(() => {
         // Hide cutscene overlay, return to in-game canvas
-        layer.classList.remove('active');
-        heartCutscene.style.display = 'none';
+        this.hideAllCutscenes();
         if (ecgContainer) ecgContainer.style.display = 'none';
 
         // Camera tightly focuses on the boss for the 4-stage awakening
@@ -3124,11 +3141,7 @@ class BossGame {
     setTimeout(() => {
       this.cutscenePrePhase = null;
 
-      const layer = document.getElementById('cutscene-layer');
-      const tripleCutscene = document.getElementById('triple-accel-cutscene');
-
-      layer.classList.add('active');
-      tripleCutscene.style.display = 'flex';
+      this.showCutsceneStage('triple-accel-cutscene');
 
       this.audio.playTripleAccelRoar();
       this.triggerFlash(0.9);
@@ -3141,8 +3154,7 @@ class BossGame {
         this.createShockwave(this.boss.x, this.boss.y, '#d500f9', 550, 20);
         this.createShockwave(this.boss.x, this.boss.y, '#00f0ff', 400, 15);
 
-        layer.classList.remove('active');
-        tripleCutscene.style.display = 'none';
+        this.hideAllCutscenes();
 
         // Phase 4 activation
         this.phase = 4;
@@ -3306,11 +3318,7 @@ class BossGame {
     setTimeout(() => {
       this.cutscenePrePhase = null;
 
-      const layer = document.getElementById('cutscene-layer');
-      const goldenCutscene = document.getElementById('golden-accel-cutscene');
-
-      layer.classList.add('active');
-      goldenCutscene.style.display = 'flex';
+      this.showCutsceneStage('golden-accel-cutscene');
 
       this.audio.playTripleAccelRoar();
       this.triggerFlash(0.95);
@@ -3323,8 +3331,7 @@ class BossGame {
         this.createShockwave(this.boss.x, this.boss.y, '#ffd700', 600, 22);
         this.createShockwave(this.boss.x, this.boss.y, '#ffffff', 420, 16);
 
-        layer.classList.remove('active');
-        goldenCutscene.style.display = 'none';
+        this.hideAllCutscenes();
 
         // Phase 5 activation
         this.phase = 5;
