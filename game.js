@@ -774,6 +774,7 @@ class BossGame {
       parryCooldown: 0,
       ultimateActive: false,
       ultimateTimer: 0,
+      ultimateCooldown: 0,
       ultimateGauge: 0, // Rebalanced 0~100 gauge (각성 게이지)
       shootCooldown: 0,
       facingAngle: 0
@@ -1314,6 +1315,7 @@ class BossGame {
     this.player.ultimateGauge = 0;
     this.player.ultimateActive = false;
     this.player.ultimateTimer = 0;
+    this.player.ultimateCooldown = 0;
     this.player.x = this.width / 2;
     this.player.y = this.height * 0.78;
 
@@ -1583,8 +1585,8 @@ class BossGame {
   }
 
   performUltimate() {
-    // Rebalanced: Requires 100% Awakening Gauge earned by fighting & parrying
-    if (this.player.ultimateGauge >= 100 && !this.player.ultimateActive) {
+    // Rebalanced: Requires 100% Awakening Gauge and cooldown cleared
+    if (this.player.ultimateGauge >= 100 && !this.player.ultimateActive && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
       this.player.ultimateGauge = 0;
       this.player.ultimateActive = true;
       this.player.ultimateTimer = 240; // 4 seconds focused boost
@@ -1615,7 +1617,7 @@ class BossGame {
     this.player.facingAngle = angle;
 
     if (this.player.ultimateActive) {
-      // Rebalanced: 2-way focused high-speed pen shots with golden ink (effective but fair)
+      // Rebalanced: 2-way focused high-speed pen shots with golden ink (발당 12 데미지)
       for (let offset of [-0.08, 0.08]) {
         this.playerBullets.push({
           x: this.player.x,
@@ -1624,7 +1626,7 @@ class BossGame {
           vy: Math.sin(angle + offset) * 15,
           radius: 5,
           color: '#ffd700',
-          damage: 10,
+          damage: 12,
           isPen: true
         });
       }
@@ -2298,8 +2300,8 @@ class BossGame {
                 this.stats.parries++;
                 this.screenShake = 8;
                 this.addPopupText(this.player.x, this.player.y - 25, "✓ 레이저 반사!", "#ffd700", 24);
-                if (this.player.ultimateGauge < 100 && !this.player.ultimateActive) {
-                  this.player.ultimateGauge = Math.min(100, this.player.ultimateGauge + 15);
+                if (this.player.ultimateGauge < 100 && !this.player.ultimateActive && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
+                  this.player.ultimateGauge = Math.min(100, this.player.ultimateGauge + 10);
                 }
                 const refAngle = Math.atan2((this.boss.y + this.boss.hoverHeight) - this.player.y, this.boss.x - this.player.x);
                 this.playerBullets.push({
@@ -3519,13 +3521,18 @@ class BossGame {
     }
     if (p.parryCooldown > 0) p.parryCooldown--;
 
-    // Ultimate Timer & Gauge
+    // Ultimate Timer, Cooldown & Gauge
     if (p.ultimateActive) {
       p.ultimateTimer--;
-      if (p.ultimateTimer <= 0) p.ultimateActive = false;
+      if (p.ultimateTimer <= 0) {
+        p.ultimateActive = false;
+        p.ultimateCooldown = 180; // 3초 쿨타임
+      }
+    } else if (p.ultimateCooldown > 0) {
+      p.ultimateCooldown--;
     } else if (p.ultimateGauge < 100) {
-      // Natural passive charge (+0.04% per frame)
-      p.ultimateGauge = Math.min(100, p.ultimateGauge + 0.04);
+      // Natural passive charge (+0.025% per frame)
+      p.ultimateGauge = Math.min(100, p.ultimateGauge + 0.025);
     }
 
     // Auto-fire while Auto-Aim is on, or mouse held, or J pressed
@@ -3766,8 +3773,8 @@ class BossGame {
           this.audio.playPenShot();
 
           // Charge Awakening Gauge on hit
-          if (this.player.ultimateGauge < 100 && !this.player.ultimateActive) {
-            this.player.ultimateGauge = Math.min(100, this.player.ultimateGauge + 1.2);
+          if (this.player.ultimateGauge < 100 && !this.player.ultimateActive && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
+            this.player.ultimateGauge = Math.min(100, this.player.ultimateGauge + 0.75);
           }
 
           // Splatter ink effect
@@ -3814,8 +3821,8 @@ class BossGame {
           this.addPopupText(bb.x, bb.y - 20, "✓ 정답 반사!", "#ffd700", 22);
 
           // Substantial Awakening Gauge reward for skillful parry!
-          if (this.player.ultimateGauge < 100 && !this.player.ultimateActive) {
-            this.player.ultimateGauge = Math.min(100, this.player.ultimateGauge + 15);
+          if (this.player.ultimateGauge < 100 && !this.player.ultimateActive && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
+            this.player.ultimateGauge = Math.min(100, this.player.ultimateGauge + 10);
           }
 
           const refAngle = Math.atan2((this.boss.y + this.boss.hoverHeight) - bb.y, this.boss.x - bb.x);
@@ -3853,11 +3860,17 @@ class BossGame {
   }
 
   playerTakeDamage(amount) {
-    this.player.hp -= amount;
+    let finalDmg = amount;
+    if (this.player.ultimateActive) {
+      finalDmg = amount * 0.5; // 궁 활성화 시 받는 피해 -50%
+    }
+    this.player.hp -= finalDmg;
     this.audio.playExplosion();
     this.screenShake = 10;
     this.triggerFlash(0.25);
-    this.addPopupText(this.player.x, this.player.y - 30, `-${amount} HP`, '#ff1744', 22);
+    const dmgDisplay = Number.isInteger(finalDmg) ? finalDmg : finalDmg.toFixed(1);
+    const popupText = this.player.ultimateActive ? `-${dmgDisplay} HP (피해 50% 방어!)` : `-${dmgDisplay} HP`;
+    this.addPopupText(this.player.x, this.player.y - 30, popupText, this.player.ultimateActive ? '#ffd700' : '#ff1744', 22);
 
     this.player.isInvulnerable = true;
     this.player.invulnTimer = 35; // 0.6s grace period
@@ -3938,6 +3951,11 @@ class BossGame {
       ultCd.style.background = 'rgba(255, 215, 0, 0.45)';
       ultCd.innerText = `${(this.player.ultimateTimer / 60).toFixed(1)}s`;
       ultSlot.classList.add('ready');
+    } else if (this.player.ultimateCooldown > 0) {
+      ultCd.style.height = `${(this.player.ultimateCooldown / 180) * 100}%`;
+      ultCd.style.background = 'rgba(0, 0, 0, 0.8)';
+      ultCd.innerText = `${(this.player.ultimateCooldown / 60).toFixed(1)}s`;
+      ultSlot.classList.remove('ready');
     } else if (this.player.ultimateGauge >= 100) {
       ultCd.style.height = '0%';
       ultCd.innerText = 'READY';
@@ -3952,7 +3970,7 @@ class BossGame {
     // Update Mobile Touch Buttons
     const touchUltBtn = document.getElementById('touch-btn-ult');
     if (touchUltBtn) {
-      if (this.player.ultimateActive || this.player.ultimateGauge >= 100) {
+      if ((this.player.ultimateActive || this.player.ultimateGauge >= 100) && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
         touchUltBtn.disabled = false;
         touchUltBtn.classList.add('ready');
       } else {
