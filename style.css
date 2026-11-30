@@ -1974,3 +1974,266 @@ body, html {
   min-height: 18px;
   color: #69f0ae;
 }
+
+/* ===================================================
+   MOBILE & TABLET RESPONSIVE / TOUCH OPTIMIZATIONS
+   =================================================== */
+html, body, #game-container {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+}
+
+/* TOP RIGHT HUD QUICK ACTIONS (PC & TABLET) */
+.hud-quick-actions {
+  position: absolute;
+  top: 20px;
+  right: 25px;
+  display: flex;
+  gap: 10px;
+  z-index: 105;
+  pointer-events: auto;
+}
+
+.hud-pill-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(18, 24, 38, 0.85);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  color: #c9d8eb;
+  padding: 8px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+}
+
+.hud-pill-btn:hover {
+  background: rgba(28, 38, 62, 0.95);
+  border-color: #00e5ff;
+  color: #fff;
+  transform: translateY(-2px);
+}
+
+.hud-pill-btn.active {
+  background: rgba(0, 229, 255, 0.2);
+  border-color: #00e5ff;
+  color: #00f0ff;
+  box-shadow: 0 0 15px rgba(0, 229, 255, 0.4);
+}
+
+.hud-key-hint {
+  font-size: 11px;
+  color: #78909c;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 1px 5px;
+  border-radius: 4px;
+  margin-left: 2px;
+}
+
+/* MOBILE CONTROLS OVERLAY (DEFAULT HIDDEN ON PC) */
+#mobile-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 102;
+  display: none; /* Shown dynamically if touch device */
+}
+
+/* JOYSTICK ZONE (LEFT LOWER SCREEN) */
+#joystick-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 50%;
+  height: 55%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#joystick-base {
+  position: absolute;
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 229, 255, 0.12) 0%, rgba(10, 20, 35, 0.6) 80%);
+  border: 2px solid rgba(0, 229, 255, 0.45);
+  box-shadow: 0 0 25px rgba(0, 229, 255, 0.3);
+  transform: translate(-50%, -50%);
+  display: none;
+  pointer-events: none;
+}
+
+#joystick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #00f0ff 0%, #0072ff 100%);
+  border: 2px solid #fff;
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.85);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.joystick-hint {
+  position: absolute;
+  bottom: 22px;
+  left: 35px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(0, 229, 255, 0.6);
+  letter-spacing: 1px;
+  text-shadow: 0 0 8px rgba(0, 229, 255, 0.5);
+  pointer-events: none;
+}
+
+/* ACTION BUTTONS ZONE (RIGHT LOWER SCREEN) */
+#action-buttons-zone {
+  position: absolute;
+  right: 25px;
+  bottom: 25px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.action-btn-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.touch-btn {
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: rgba(18, 24, 38, 0.85);
+  color: #fff;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  backdrop-filter: blur(8px);
+  transition: transform 0.08s ease, box-shadow 0.15s ease;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+
+.touch-btn:active {
+  transform: scale(0.92);
+}
+
+.touch-btn .t-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.touch-btn .t-label {
+  font-size: 11px;
+  font-weight: 800;
+  margin-top: 3px;
+  letter-spacing: 0.5px;
+}
+
+/* MAIN PARRY BUTTON (BIGGEST & GLOWING GOLD) */
+.touch-btn.parry-btn {
+  width: 90px;
+  height: 90px;
+  background: radial-gradient(circle, rgba(255, 215, 0, 0.3) 0%, rgba(30, 20, 10, 0.9) 80%);
+  border-color: #ffd700;
+  color: #ffd700;
+  box-shadow: 0 0 25px rgba(255, 215, 0, 0.45);
+}
+
+.touch-btn.parry-btn .t-icon {
+  font-size: 34px;
+}
+
+.touch-btn.parry-btn:active {
+  background: radial-gradient(circle, rgba(255, 215, 0, 0.6) 0%, rgba(50, 35, 15, 0.95) 80%);
+  box-shadow: 0 0 35px rgba(255, 215, 0, 0.8);
+}
+
+/* DASH BUTTON (CYAN FAST) */
+.touch-btn.dash-btn {
+  width: 74px;
+  height: 74px;
+  background: radial-gradient(circle, rgba(0, 229, 255, 0.25) 0%, rgba(10, 25, 40, 0.9) 80%);
+  border-color: #00e5ff;
+  color: #00f0ff;
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.35);
+}
+
+.touch-btn.dash-btn .t-icon {
+  font-size: 28px;
+}
+
+/* ULTIMATE BUTTON */
+.touch-btn.ult-btn {
+  width: 66px;
+  height: 66px;
+  background: rgba(30, 15, 20, 0.85);
+  border-color: #555;
+  color: #777;
+  opacity: 0.5;
+}
+
+.touch-btn.ult-btn.ready {
+  opacity: 1;
+  background: radial-gradient(circle, rgba(255, 82, 82, 0.4) 0%, rgba(40, 10, 20, 0.95) 80%);
+  border-color: #ff5252;
+  color: #ff5252;
+  box-shadow: 0 0 25px rgba(255, 82, 82, 0.7);
+  animation: ultButtonPulse 0.8s infinite alternate;
+}
+
+@keyframes ultButtonPulse {
+  0% { transform: scale(1.0); box-shadow: 0 0 15px #ff1744; }
+  100% { transform: scale(1.08); box-shadow: 0 0 30px #ff5252; }
+}
+
+/* COMPACT AUTO-AIM TOUCH BUTTON */
+.touch-btn.sm-btn {
+  width: 58px;
+  height: 58px;
+  background: rgba(18, 24, 38, 0.85);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #90a4ae;
+}
+
+.touch-btn.sm-btn.active {
+  background: radial-gradient(circle, rgba(0, 229, 255, 0.3) 0%, rgba(10, 25, 40, 0.9) 80%);
+  border-color: #00e5ff;
+  color: #00f0ff;
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.4);
+}
+
+.touch-btn.sm-btn .t-icon {
+  font-size: 20px;
+}
+
+/* MEDIA QUERIES FOR IPAD & TOUCH DEVICES */
+@media (max-width: 900px), (pointer: coarse) {
+  .controls-guide {
+    display: none !important; /* Hide keyboard hints on touch screens */
+  }
+
+  .hud-quick-actions {
+    top: 15px;
+    right: 15px;
+  }
+}

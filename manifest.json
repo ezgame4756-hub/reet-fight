@@ -1,0 +1,22 @@
+{
+  "name": "리트냥이 레이드 : 브레인 더블 악셀",
+  "short_name": "리트냥이",
+  "description": "LEET 만점자 이진우 브레인 악셀 보스전 웹 액션 레이드",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06080d",
+  "theme_color": "#06080d",
+  "icons": [
+    {
+      "src": "assets/boss_phase2.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "assets/boss_phase2.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

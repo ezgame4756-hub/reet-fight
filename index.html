@@ -2,8 +2,14 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>리트냥이 보스전 : 브레인 악셀 & 하트 악셀</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="리트냥이 레이드">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#06080d">
+  <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -34,13 +40,26 @@
       </div>
     </div>
 
-    <!-- CONTROLS GUIDE -->
+    <!-- CONTROLS GUIDE & QUICK ACTIONS -->
     <div class="controls-guide">
       <div><span class="key">W</span> <span class="key">A</span> <span class="key">S</span> <span class="key">D</span> 이동</div>
       <div><span class="key">Shift</span> or <span class="key">Space</span> 수험표 회피 대시</div>
       <div><span class="key">좌클릭</span> / <span class="key">J</span> OMR 컴싸 속사 공격</div>
       <div><span class="key">우클릭</span> / <span class="key">K</span> 오답노트 쉴드 & 반사</div>
       <div><span class="key">E</span> / <span class="key">Q</span> 고카페인 각성 (게이지 100% 시)</div>
+      <div><span class="key">T</span> 🎯 자동 조준 (ON/OFF)</div>
+    </div>
+
+    <!-- TOP RIGHT HUD ACTION BUTTONS (PC & TABLET) -->
+    <div class="hud-quick-actions">
+      <button id="btn-toggle-autoaim" class="hud-pill-btn autoaim-btn active" title="보스 자동 조준 및 자동 사격 토글 [단축키: T]">
+        <span class="hud-btn-icon">🎯</span>
+        <span id="autoaim-text">자동 조준: ON</span>
+        <span class="hud-key-hint">[T]</span>
+      </button>
+      <button id="btn-in-game-pause" class="hud-pill-btn" title="게임 일시정지 [ESC]">
+        <span>⏸️ 일시정지</span>
+      </button>
     </div>
 
     <!-- PLAYER HUD -->
@@ -99,6 +118,43 @@
           <span class="skill-name">고카페인 각성</span>
           <div class="skill-cooldown-overlay" id="cd-ultimate">READY</div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE & TABLET VIRTUAL CONTROLS (iPad & Touch Devices) -->
+  <div id="mobile-controls">
+    <!-- LEFT: VIRTUAL JOYSTICK ZONE -->
+    <div id="joystick-zone">
+      <div id="joystick-base">
+        <div id="joystick-knob"></div>
+      </div>
+      <div class="joystick-hint">🕹️ 드래그하여 이동</div>
+    </div>
+
+    <!-- RIGHT: VIRTUAL ACTION BUTTONS -->
+    <div id="action-buttons-zone">
+      <!-- Top Row: Compact Auto-Aim & Ultimate -->
+      <div class="action-btn-row top-row">
+        <button id="touch-btn-autoaim" class="touch-btn sm-btn active" title="자동 조준 토글">
+          <span class="t-icon">🎯</span>
+          <span class="t-label">조준 ON</span>
+        </button>
+        <button id="touch-btn-ult" class="touch-btn ult-btn" disabled title="고카페인 집중 각성 (E)">
+          <span class="t-icon">💥</span>
+          <span class="t-label">각성</span>
+        </button>
+      </div>
+      <!-- Bottom Row: Dash & Parry -->
+      <div class="action-btn-row main-row">
+        <button id="touch-btn-dash" class="touch-btn dash-btn" title="수험표 대시 (SPACE)">
+          <span class="t-icon">⚡</span>
+          <span class="t-label">대시</span>
+        </button>
+        <button id="touch-btn-parry" class="touch-btn parry-btn" title="오답노트 황금 패링 (우클릭)">
+          <span class="t-icon">🛡️</span>
+          <span class="t-label">황금 패링</span>
+        </button>
       </div>
     </div>
   </div>
@@ -287,6 +343,10 @@
         <button id="menu-btn-diff" class="menu-btn secondary">
           <span class="btn-icon">⚙️</span>
           <span class="btn-text" id="diff-text">난이도: 보통</span>
+        </button>
+        <button id="menu-btn-autoaim" class="menu-btn secondary" title="보스 자동 조준 모드 토글">
+          <span class="btn-icon">🎯</span>
+          <span class="btn-text" id="menu-autoaim-text">자동 조준: ON</span>
         </button>
         <button id="menu-btn-sound" class="menu-btn secondary">
           <span class="btn-icon" id="sound-icon">🔊</span>
