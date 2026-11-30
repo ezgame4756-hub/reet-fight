@@ -1057,19 +1057,117 @@ class BossGame {
     this.initUI();
   }
 
-  bindEvents() {
-    window.addEventListener('resize', () => {
-      this.width = window.innerWidth;
-      this.height = window.innerHeight;
-      this.canvas.width = this.width;
-      this.canvas.height = this.height;
-      if (this.targetCameraZoom === 1.0) {
-        this.cameraFocusX = this.width / 2;
-        this.cameraFocusY = this.height / 2;
-        this.targetCameraFocusX = this.width / 2;
-        this.targetCameraFocusY = this.height / 2;
-      }
+  updateCanvasSize() {
+    const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    this.width = Math.round(vw || window.innerWidth);
+    this.height = Math.round(vh || window.innerHeight);
+    this.canvas.width = this.width;
+    this.canvas.height = this.height;
+    if (this.targetCameraZoom === 1.0) {
+      this.cameraFocusX = this.width / 2;
+      this.cameraFocusY = this.height / 2;
+      this.targetCameraFocusX = this.width / 2;
+      this.targetCameraFocusY = this.height / 2;
+    }
+  }
+
+  isFullscreenActive() {
+    return !!(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement
+    );
+  }
+
+  updateFullscreenUI() {
+    const active = this.isFullscreenActive();
+    document.querySelectorAll('.fullscreen-btn-text').forEach(el => {
+      el.innerText = active ? '전체화면 종료' : '전체화면';
     });
+    const pauseFsBtn = document.getElementById('pause-fullscreen-btn');
+    if (pauseFsBtn) {
+      pauseFsBtn.innerText = active ? '⛶ 전체화면 종료' : '⛶ 전체화면';
+    }
+  }
+
+  async toggleFullscreen() {
+    // Already in standalone PWA mode (iOS/Android Home Screen)
+    if (window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) {
+      this.addPopupText(this.width / 2, this.height * 0.4, '이미 전체화면 앱 모드로 실행 중입니다!', '#00e5ff', 20);
+      return;
+    }
+
+    if (this.isFullscreenActive()) {
+      const exitFn = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+      if (exitFn) {
+        try {
+          await exitFn.call(document);
+        } catch (err) {}
+      }
+      this.updateFullscreenUI();
+      setTimeout(() => this.updateCanvasSize(), 80);
+      return;
+    }
+
+    const targets = [document.documentElement, document.getElementById('game-container'), this.canvas].filter(Boolean);
+    let entered = false;
+
+    for (const target of targets) {
+      const reqFn = target.requestFullscreen || target.webkitRequestFullscreen || target.webkitRequestFullScreen || target.mozRequestFullScreen || target.msRequestFullscreen;
+      if (!reqFn) continue;
+      try {
+        const res = reqFn.call(target, { navigationUI: 'hide' });
+        if (res && typeof res.then === 'function') {
+          await res;
+        }
+        entered = true;
+        break;
+      } catch (err) {
+        // Retry without options object for older mobile browsers/iPadOS
+        try {
+          const res2 = reqFn.call(target);
+          if (res2 && typeof res2.then === 'function') {
+            await res2;
+          }
+          entered = true;
+          break;
+        } catch (err2) {}
+      }
+    }
+
+    if (entered || this.isFullscreenActive()) {
+      this.updateFullscreenUI();
+      setTimeout(() => this.updateCanvasSize(), 100);
+    } else {
+      // iOS Safari / restricted mobile WebView fallback
+      window.scrollTo(0, 1);
+      this.updateCanvasSize();
+      this.addPopupText(
+        this.width / 2,
+        this.height * 0.38,
+        "📱 iOS/모바일 브라우저는 '공유 → 홈 화면에 추가'로 전체화면 플레이가 가능합니다!",
+        '#ffd700',
+        18
+      );
+    }
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', () => this.updateCanvasSize());
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => this.updateCanvasSize(), 150);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => this.updateCanvasSize());
+    }
+    const onFsChange = () => {
+      this.updateFullscreenUI();
+      setTimeout(() => this.updateCanvasSize(), 80);
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
 
     window.addEventListener('keydown', (e) => {
       // Rebinding interceptor
@@ -1281,6 +1379,16 @@ class BossGame {
         }
       });
     }
+
+    // Fullscreen Buttons (HUD, Main Menu, Pause Modal)
+    ['btn-toggle-fullscreen', 'menu-btn-fullscreen', 'pause-fullscreen-btn'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.addEventListener('click', () => {
+          this.toggleFullscreen();
+        });
+      }
+    });
 
     // Leaderboard (명예의 전당 랭킹) Button on Main Menu
     const rankingBtn = document.getElementById('menu-btn-ranking');
@@ -3302,10 +3410,18 @@ class BossGame {
       ctx.strokeStyle = 'rgba(255, 171, 0, 0.55)';
       ctx.lineWidth = 8;
       ctx.strokeRect(10, 10, this.width - 20, this.height - 20);
+      // Player freeze-inspection shield ring (bullet/laser invulnerable)
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.14)';
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(this.player.x, this.player.y, this.player.radius + 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       ctx.font = 'bold 20px "Noto Sans KR", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ff1744';
-      ctx.fillText(`🛑 정지! 움직이지 마세요 (${(ce.inspectTimer / 60).toFixed(1)}s)`, this.width / 2, 125);
+      ctx.fillText(`🛑 정지! (탄환 무적 · 움직이면 발각! ${(ce.inspectTimer / 60).toFixed(1)}s)`, this.width / 2, 125);
     }
     if (ce.alertMode) {
       ctx.strokeStyle = `rgba(255, 23, 68, ${0.35 + Math.sin(this.time * 0.3) * 0.2})`;
@@ -3393,7 +3509,7 @@ class BossGame {
                   invertReduced: this.difficulty === 'CHEAT' && this.cheatExam.inInvertZone
                 });
               }
-            } else if (!this.player.isInvulnerable) {
+            } else if (!this.player.isInvulnerable && !(this.difficulty === 'CHEAT' && this.cheatExam.inspectState === 'CHECK')) {
               this.playerTakeDamage(0.75);
               this.screenShake = 3;
             }
@@ -4985,6 +5101,11 @@ class BossGame {
       // Check collision with Player
       const dist = Math.hypot(bb.x - this.player.x, bb.y - this.player.y);
       if (dist < this.player.radius + bb.radius) {
+        if (this.difficulty === 'CHEAT' && this.cheatExam.inspectState === 'CHECK') {
+          // Immune to boss bullets during freeze inspection
+          this.bossBullets.splice(i, 1);
+          continue;
+        }
         if (!this.player.isInvulnerable) {
           this.playerTakeDamage(bb.type === 'meteor' ? 22 : 12);
           this.bossBullets.splice(i, 1);
