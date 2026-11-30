@@ -1595,7 +1595,9 @@ class BossGame {
       slotUltimate: document.getElementById('slot-ultimate'),
       touchBtnUlt: document.getElementById('touch-btn-ult'),
       touchBtnParry: document.getElementById('touch-btn-parry'),
-      touchBtnDash: document.getElementById('touch-btn-dash')
+      touchBtnDash: document.getElementById('touch-btn-dash'),
+      riskBarFill: document.getElementById('risk-bar-fill'),
+      riskBarVal: document.getElementById('risk-bar-val')
     };
     // Sync sound toggle button UI state
     const soundIcon = document.getElementById('sound-icon');
@@ -1811,26 +1813,37 @@ class BossGame {
       proctorX: 0,
       proctorY: 0,
       proctorDir: 1,
-      proctorSpawnTimer: 1080,
+      proctorSpawnTimer: 360,
       proctorDetectTimer: 0,
       proctorAlertTimer: 0,
       noiseWaves: [],
-      noiseCooldown: 600,
+      noiseCooldown: 420,
       invertZones: [],
-      invertZoneCooldown: 900,
+      invertZoneCooldown: 540,
       inInvertZone: false,
       cheatZone: null,
-      cheatZoneCooldown: 1200,
+      cheatZoneCooldown: 720,
       inCheatZone: false,
       flipActive: false,
       flipTimer: 0,
       flipWarningTimer: 0,
-      flipCooldown: 1200,
+      flipCooldown: 900,
       alertMode: false,
       alertTimer: 0,
       slowActive: false,
       slowTimer: 0,
       freezeTimer: 0,
+      omrZone: null,
+      omrCooldown: 420,
+      inspectState: 'IDLE', // 'IDLE' | 'WARN' | 'CHECK'
+      inspectTimer: 0,
+      inspectCooldown: 780,
+      inspectHitCooldown: 0,
+      inspectLastX: 0,
+      inspectLastY: 0,
+      inspectFailed: false,
+      healOrb: null,
+      healOrbCooldown: 600,
     };
 
     // Show/hide risk meter
@@ -2798,8 +2811,14 @@ class BossGame {
     const p = this.player;
     const b = this.boss;
 
-    // 1. Risk Meter decay & 100% Alert Mode ("일제 점검")
-    ce.riskLevel = Math.max(0, ce.riskLevel - 0.012);
+    // 1. Risk Meter passive tension & decay, plus 100% Alert Mode ("일제 점검")
+    // Attacking/fighting slowly builds exam tension (+0.025/frame), otherwise slow decay (-0.01/frame)
+    const isAttacking = (this.autoAim && !this.boss.isCutsceneLocked) || this.isActionActive('attack');
+    if (isAttacking && !ce.alertMode) {
+      ce.riskLevel = Math.min(100, ce.riskLevel + 0.025);
+    } else {
+      ce.riskLevel = Math.max(0, ce.riskLevel - 0.01);
+    }
     if (ce.riskLevel >= 100 && !ce.alertMode) {
       ce.alertMode = true;
       ce.alertTimer = 240; // 4 seconds
@@ -3020,6 +3039,106 @@ class BossGame {
         this.addPopupText(this.width / 2, this.height * 0.32, "⚠️ 답안지 역전 임박!", "#ffab00", 24);
       }
     }
+
+    // 7. OMR Marking Check ("📝 OMR 체크!" — Step in to heal & lower risk, or take damage on timeout!)
+    if (!ce.omrZone) {
+      ce.omrCooldown--;
+      if (ce.omrCooldown <= 0) {
+        ce.omrCooldown = 900; // ~15s
+        ce.omrZone = {
+          x: 110 + Math.random() * Math.max(100, this.width - 220),
+          y: this.height * (0.42 + Math.random() * 0.36),
+          radius: 62,
+          timer: 270, // 4.5s
+          maxTimer: 270
+        };
+        this.addPopupText(ce.omrZone.x, ce.omrZone.y - 75, "📝 OMR 체크! 원 안으로 이동!", "#00e676", 21);
+      }
+    } else {
+      const oz = ce.omrZone;
+      oz.timer--;
+      if (Math.hypot(p.x - oz.x, p.y - oz.y) <= oz.radius) {
+        p.hp = Math.min(p.maxHp, p.hp + 15);
+        ce.riskLevel = Math.max(0, ce.riskLevel - 15);
+        this.addPopupText(oz.x, oz.y - 25, "📝 OMR 마킹 완료! HP +15 / 의심도 -15%", "#00e676", 22);
+        this.createShockwave(oz.x, oz.y, '#00e676', 120, 8);
+        ce.omrZone = null;
+      } else if (oz.timer <= 0) {
+        this.playerTakeDamage(18);
+        ce.riskLevel = Math.min(100, ce.riskLevel + 15);
+        this.addPopupText(p.x, p.y - 45, "❌ OMR 미제출! -18 HP / 의심도 +15%", "#ff1744", 22);
+        ce.omrZone = null;
+      }
+    }
+
+    // 8. Surprise Freeze Inspection ("🚨 불시 검문: 정지!" — Stay still to heal, move = take damage!)
+    if (ce.inspectHitCooldown > 0) ce.inspectHitCooldown--;
+    if (ce.inspectState === 'IDLE') {
+      ce.inspectCooldown--;
+      if (ce.inspectCooldown <= 0) {
+        ce.inspectCooldown = 1320; // ~22s
+        ce.inspectState = 'WARN';
+        ce.inspectTimer = 90; // 1.5s warning
+        ce.inspectFailed = false;
+        this.addPopupText(this.width / 2, this.height * 0.24, "🚨 불시 검문! 1.5초 후 움직이지 마라!", "#ffab00", 24);
+      }
+    } else if (ce.inspectState === 'WARN') {
+      ce.inspectTimer--;
+      if (ce.inspectTimer <= 0) {
+        ce.inspectState = 'CHECK';
+        ce.inspectTimer = 72; // 1.2s freeze check
+        ce.inspectLastX = p.x;
+        ce.inspectLastY = p.y;
+        this.addPopupText(this.width / 2, this.height * 0.24, "🛑 정지! 움직이면 발각!", "#ff1744", 28);
+      }
+    } else if (ce.inspectState === 'CHECK') {
+      ce.inspectTimer--;
+      const moved = Math.hypot(p.x - ce.inspectLastX, p.y - ce.inspectLastY);
+      if (moved > 2.0 && ce.inspectHitCooldown <= 0) {
+        ce.inspectFailed = true;
+        ce.inspectHitCooldown = 45;
+        ce.inspectLastX = p.x;
+        ce.inspectLastY = p.y;
+        this.playerTakeDamage(15);
+        ce.riskLevel = Math.min(100, ce.riskLevel + 15);
+        this.addPopupText(p.x, p.y - 40, "🚨 움직임 발각! -15 HP / 의심도 +15%", "#ff1744", 22);
+      }
+      if (ce.inspectTimer <= 0) {
+        if (!ce.inspectFailed) {
+          p.hp = Math.min(p.maxHp, p.hp + 10);
+          ce.riskLevel = Math.max(0, ce.riskLevel - 20);
+          this.addPopupText(p.x, p.y - 35, "✅ 검문 통과! HP +10 / 의심도 -20%", "#69f0ae", 22);
+        }
+        ce.inspectState = 'IDLE';
+      }
+    }
+
+    // 9. Focus Recovery Orb ("💊 각성 드링크" — Player healing & stamina/risk recovery)
+    if (!ce.healOrb) {
+      ce.healOrbCooldown--;
+      if (ce.healOrbCooldown <= 0) {
+        ce.healOrbCooldown = 1080; // ~18s
+        ce.healOrb = {
+          x: 100 + Math.random() * Math.max(100, this.width - 200),
+          y: this.height * (0.45 + Math.random() * 0.35),
+          radius: 18,
+          timer: 480 // 8s
+        };
+      }
+    } else {
+      const ho = ce.healOrb;
+      ho.timer--;
+      if (Math.hypot(p.x - ho.x, p.y - ho.y) <= p.radius + ho.radius + 8) {
+        p.hp = Math.min(p.maxHp, p.hp + 12);
+        p.stamina = Math.min(p.maxStamina, p.stamina + 30);
+        ce.riskLevel = Math.max(0, ce.riskLevel - 10);
+        this.addPopupText(ho.x, ho.y - 25, "💊 집중력 회복! HP +12 / 의심도 -10%", "#69f0ae", 21);
+        this.createShockwave(ho.x, ho.y, '#69f0ae', 90, 6);
+        ce.healOrb = null;
+      } else if (ho.timer <= 0) {
+        ce.healOrb = null;
+      }
+    }
   }
 
   renderCheatExamGimmicks() {
@@ -3114,8 +3233,68 @@ class BossGame {
       ctx.fillText('감독관', ce.proctorX, py - 30);
     }
 
-    // 5. Flip Active / Alert Mode subtle HUD banner on canvas
+    // 5. OMR Marking Zone ("📝 OMR 체크")
+    if (ce.omrZone) {
+      const oz = ce.omrZone;
+      const ratio = Math.max(0, oz.timer / oz.maxTimer);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(0, 230, 118, 0.16)';
+      ctx.strokeStyle = '#00e676';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(oz.x, oz.y, oz.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Shrinking countdown ring
+      ctx.strokeStyle = ratio < 0.3 ? '#ff1744' : '#69f0ae';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(oz.x, oz.y, oz.radius * ratio, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.font = 'bold 14px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#00e676';
+      ctx.fillText(`📝 OMR (${(oz.timer / 60).toFixed(1)}s)`, oz.x, oz.y);
+    }
+
+    // 6. Focus Recovery Orb ("💊 각성 드링크")
+    if (ce.healOrb) {
+      const ho = ce.healOrb;
+      const bob = Math.sin(this.time * 0.12) * 4;
+      ctx.globalAlpha = ho.timer < 60 ? ho.timer / 60 : 1;
+      ctx.fillStyle = 'rgba(105, 240, 174, 0.25)';
+      ctx.strokeStyle = '#69f0ae';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(ho.x, ho.y + bob, ho.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 14px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('💊+HP', ho.x, ho.y + bob);
+    }
+
+    // 7. Flip Active / Inspect / Alert Mode subtle HUD banner on canvas
     ctx.globalAlpha = 1;
+    if (ce.inspectState === 'WARN') {
+      ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffab00';
+      ctx.fillText(`🚨 불시 검문 예고: ${(ce.inspectTimer / 60).toFixed(1)}s 후 정지!`, this.width / 2, 125);
+    } else if (ce.inspectState === 'CHECK') {
+      ctx.strokeStyle = 'rgba(255, 171, 0, 0.55)';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(10, 10, this.width - 20, this.height - 20);
+      ctx.font = 'bold 20px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ff1744';
+      ctx.fillText(`🛑 정지! 움직이지 마세요 (${(ce.inspectTimer / 60).toFixed(1)}s)`, this.width / 2, 125);
+    }
     if (ce.alertMode) {
       ctx.strokeStyle = `rgba(255, 23, 68, ${0.35 + Math.sin(this.time * 0.3) * 0.2})`;
       ctx.lineWidth = 10;
@@ -3498,30 +3677,6 @@ class BossGame {
     });
   }
 
-  // ============================================================================
-  // 부정 시험 (CHEAT) DIFFICULTY: Instant Brain Accel form (no cutscene, no HP refill)
-  // ============================================================================
-  triggerCheatBrainAccelForm() {
-    this.phase = 2;
-    this.boss.phase = 2;
-    // No HP refill, no isCutsceneLocked, no CUTSCENE state!
-    this.triggerFlash(0.7);
-    this.screenShake = 22;
-    this.createShockwave(this.boss.x, this.boss.y, '#ff1744', 320, 14);
-    this.createShockwave(this.boss.x, this.boss.y + 30, '#00e5ff', 200, 10);
-    this.addPopupText(this.boss.x, this.boss.y - 90, '⚡ 브레인 악셀 각성! (부정 시험)', '#00e5ff', 32);
-    this.addPopupText(this.boss.x, this.boss.y - 50, '남은 체력으로 계속 싸운다!', '#ff4081', 20);
-    document.getElementById('boss-name-text').innerText = '리트냥이 (브레인 악셀 · 부정 시험)';
-    const badge = document.getElementById('boss-badge');
-    badge.innerText = '부정 시험: 브레인 악셀 (FINAL)';
-    badge.style.borderColor = '#ff1744';
-    badge.style.color = '#ff1744';
-    document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #ff1744 0%, #00e5ff 60%, #d500f9 100%)';
-    this.audio.startBGM(2);
-    // Increase risk level on phase transition
-    this.cheatExam.riskLevel = Math.min(100, this.cheatExam.riskLevel + 15);
-  }
-
   triggerBrainAccelCutscene() {
     this.boss.isCutsceneLocked = true;
     this.state = 'CUTSCENE';
@@ -3641,18 +3796,11 @@ class BossGame {
       }
     }, 1500);
 
-    // Stage 5 (2.0s): 4단 모션 완료 후 도메인 익스팬션 컷씬 레이어로 매끄럽게 전환!
+    // Stage 5 (2.0s): 4단 모션 완료 후 도메인 익스팬션 컷씬 레이어로 매끄럽게 전환! (부정 시험은 컷씬 생략 후 즉시 전환)
     setTimeout(() => {
       this.cutscenePrePhase = null;
 
-      this.showCutsceneStage('brain-accel-cutscene');
-
-      this.audio.playBrainAccelRoar();
-      this.triggerFlash(0.7);
-      this.screenShake = 28;
-
-      // After 2.6s in the Domain Expansion, return to arena with smooth camera zoom-out
-      setTimeout(() => {
+      const finishBrainAccel = () => {
         this.triggerFlash(0.85);
         this.screenShake = 22;
         this.createShockwave(this.boss.x, this.boss.y, '#00e5ff', 420, 18);
@@ -3676,14 +3824,38 @@ class BossGame {
         this.targetCameraFocusY = this.height / 2;
 
         const badge = document.getElementById('boss-badge');
-        badge.innerText = 'PHASE 2: 브레인 악셀';
-        badge.style.borderColor = '#00f0ff';
-        badge.style.color = '#00f0ff';
-        document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #0091ea, #00e5ff, #76ff03)';
+        if (this.difficulty === 'CHEAT') {
+          document.getElementById('boss-name-text').innerText = '리트냥이 (브레인 악셀 · 부정 시험)';
+          badge.innerText = '부정 시험: 브레인 악셀 (FINAL)';
+          badge.style.borderColor = '#ff1744';
+          badge.style.color = '#ff1744';
+          document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #ff1744 0%, #00e5ff 60%, #d500f9 100%)';
+          this.cheatExam.riskLevel = Math.min(100, this.cheatExam.riskLevel + 15);
+        } else {
+          badge.innerText = 'PHASE 2: 브레인 악셀';
+          badge.style.borderColor = '#00f0ff';
+          badge.style.color = '#00f0ff';
+          document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #0091ea, #00e5ff, #76ff03)';
+        }
 
         this.audio.startBGM(2);
         this.addPopupText(this.boss.x, this.boss.y - 70, "브레인 악셀 각성 완료!", "#00e5ff", 34);
-      }, 2600);
+      };
+
+      if (this.difficulty === 'CHEAT') {
+        this.audio.playBrainAccelRoar();
+        finishBrainAccel();
+        return;
+      }
+
+      this.showCutsceneStage('brain-accel-cutscene');
+
+      this.audio.playBrainAccelRoar();
+      this.triggerFlash(0.7);
+      this.screenShake = 28;
+
+      // After 2.6s in the Domain Expansion, return to arena with smooth camera zoom-out
+      setTimeout(finishBrainAccel, 2600);
     }, 2000);
   }
 
@@ -4548,11 +4720,7 @@ class BossGame {
 
       // Trigger Phase 2 at 50% HP
       if (b.hp <= b.maxHp * 0.5) {
-        if (this.difficulty === 'CHEAT') {
-          this.triggerCheatBrainAccelForm();
-        } else {
-          this.triggerBrainAccelCutscene();
-        }
+        this.triggerBrainAccelCutscene();
       }
     } else if (this.phase === 2) {
       // Continuous Brain Accel Blue Eye & Aura Sparks
@@ -4759,7 +4927,12 @@ class BossGame {
           // Parry & Reflect bullet as Golden Checkmark (✓ 정답의 일격!)
           this.audio.playParry();
           this.screenShake = 6;
-          this.addPopupText(bb.x, bb.y - 20, "✓ 정답 반사!", "#ffd700", 22);
+          if (this.difficulty === 'CHEAT' && !this.cheatExam.inInvertZone) {
+            this.player.hp = Math.min(this.player.maxHp, this.player.hp + 3);
+            this.addPopupText(bb.x, bb.y - 20, "✓ 정답 반사! (+3 HP)", "#69f0ae", 22);
+          } else {
+            this.addPopupText(bb.x, bb.y - 20, "✓ 정답 반사!", "#ffd700", 22);
+          }
 
           // Substantial Awakening Gauge reward for skillful parry!
           if (this.player.ultimateGauge < 100 && !this.player.ultimateActive && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
