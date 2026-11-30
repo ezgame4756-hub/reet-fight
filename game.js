@@ -950,6 +950,7 @@ class BossGame {
       alertTimer: 0,
       slowActive: false,
       slowTimer: 0,
+      damageBuffTimer: 0,
     };
 
     // Dynamic Camera Zoom & Focus System (보스 줌인 및 드라마틱 컷신 전환)
@@ -1844,6 +1845,7 @@ class BossGame {
       inspectFailed: false,
       healOrb: null,
       healOrbCooldown: 600,
+      damageBuffTimer: 0,
     };
 
     // Show/hide risk meter
@@ -2121,6 +2123,10 @@ class BossGame {
   }
 
   performParry() {
+    if (this.difficulty === 'CHEAT' && this.cheatExam.alertMode) {
+      this.addPopupText(this.player.x, this.player.y - 30, "🚫 일제 점검 중! 패링 불가!", "#ff1744", 20);
+      return;
+    }
     if (this.player.parryCooldown <= 0) {
       this.player.isParrying = true;
       this.player.parryTimer = 35; // 0.6 seconds active parry window
@@ -2822,10 +2828,13 @@ class BossGame {
     if (ce.riskLevel >= 100 && !ce.alertMode) {
       ce.alertMode = true;
       ce.alertTimer = 240; // 4 seconds
+      p.isParrying = false;
+      p.parryTimer = 0;
       this.screenShake = 18;
       this.triggerFlash(0.45);
-      this.addPopupText(this.width / 2, this.height * 0.35, "🚨 일제 점검 발동! (4초)", "#ff1744", 30);
+      this.addPopupText(this.width / 2, this.height * 0.35, "🚨 일제 점검 발동! (4초간 패링 불가!)", "#ff1744", 28);
     }
+    if (ce.damageBuffTimer > 0) ce.damageBuffTimer--;
 
     if (ce.alertMode) {
       ce.alertTimer--;
@@ -3060,7 +3069,8 @@ class BossGame {
       if (Math.hypot(p.x - oz.x, p.y - oz.y) <= oz.radius) {
         p.hp = Math.min(p.maxHp, p.hp + 15);
         ce.riskLevel = Math.max(0, ce.riskLevel - 15);
-        this.addPopupText(oz.x, oz.y - 25, "📝 OMR 마킹 완료! HP +15 / 의심도 -15%", "#00e676", 22);
+        ce.damageBuffTimer = 360; // 6s 3x damage buff
+        this.addPopupText(oz.x, oz.y - 25, "📝 OMR 완료! HP+15 / 의심도-15% / 🔥데미지 3배!", "#00e676", 22);
         this.createShockwave(oz.x, oz.y, '#00e676', 120, 8);
         ce.omrZone = null;
       } else if (oz.timer <= 0) {
@@ -3107,7 +3117,8 @@ class BossGame {
         if (!ce.inspectFailed) {
           p.hp = Math.min(p.maxHp, p.hp + 10);
           ce.riskLevel = Math.max(0, ce.riskLevel - 20);
-          this.addPopupText(p.x, p.y - 35, "✅ 검문 통과! HP +10 / 의심도 -20%", "#69f0ae", 22);
+          ce.damageBuffTimer = 360; // 6s 3x damage buff
+          this.addPopupText(p.x, p.y - 35, "✅ 검문 통과! HP+10 / 의심도-20% / 🔥데미지 3배!", "#69f0ae", 22);
         }
         ce.inspectState = 'IDLE';
       }
@@ -3132,7 +3143,8 @@ class BossGame {
         p.hp = Math.min(p.maxHp, p.hp + 12);
         p.stamina = Math.min(p.maxStamina, p.stamina + 30);
         ce.riskLevel = Math.max(0, ce.riskLevel - 10);
-        this.addPopupText(ho.x, ho.y - 25, "💊 집중력 회복! HP +12 / 의심도 -10%", "#69f0ae", 21);
+        ce.damageBuffTimer = 360; // 6s 3x damage buff
+        this.addPopupText(ho.x, ho.y - 25, "💊 집중력 회복! HP+12 / 🔥데미지 3배!", "#69f0ae", 21);
         this.createShockwave(ho.x, ho.y, '#69f0ae', 90, 6);
         ce.healOrb = null;
       } else if (ho.timer <= 0) {
@@ -3299,6 +3311,16 @@ class BossGame {
       ctx.strokeStyle = `rgba(255, 23, 68, ${0.35 + Math.sin(this.time * 0.3) * 0.2})`;
       ctx.lineWidth = 10;
       ctx.strokeRect(5, 5, this.width - 10, this.height - 10);
+      ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ff1744';
+      ctx.fillText(`🚨 일제 점검 중! 패링 불가 (${(ce.alertTimer / 60).toFixed(1)}s)`, this.width / 2, 155);
+    }
+    if (ce.damageBuffTimer > 0) {
+      ctx.font = 'bold 17px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffab00';
+      ctx.fillText(`🔥 기믹 보상: 데미지 3배 (${(ce.damageBuffTimer / 60).toFixed(1)}s)`, this.width / 2, 180);
     }
     if (ce.flipActive) {
       ctx.font = 'bold 16px "Noto Sans KR", sans-serif';
@@ -4876,6 +4898,9 @@ class BossGame {
             } else if (this.difficulty === 'LEET') {
               dmg = Math.max(1, Math.round(dmg * 0.25)); // LEET 난이도: 패링 반사 데미지 75% 감소
             }
+          }
+          if (this.difficulty === 'CHEAT' && this.cheatExam.damageBuffTimer > 0 && !pb.invertReduced) {
+            dmg *= 3;
           }
           this.boss.hp -= dmg;
           this.audio.playPenShot();
