@@ -478,6 +478,20 @@
         </div>
       </div>
 
+      <!-- DIFFICULTY FILTER TABS -->
+      <div class="leaderboard-tabs-bar" id="leaderboard-tabs-bar">
+        <button class="lb-tab-btn active" data-diff="ALL">전체 순위 (ALL)</button>
+        <button class="lb-tab-btn" data-diff="NORMAL">보통 (NORMAL)</button>
+        <button class="lb-tab-btn tab-hard" data-diff="HARD">불수능 (HARD)</button>
+      </div>
+
+      <!-- CROSS-DEVICE SYNC TOOLBAR -->
+      <div class="leaderboard-sync-toolbar">
+        <span class="sync-info-label">💡 기기간 기록 공유:</span>
+        <button id="btn-sync-export" class="sync-pill-btn" title="이 기기의 기록을 클립보드로 복사">📤 기록 내보내기/복사</button>
+        <button id="btn-sync-import" class="sync-pill-btn" title="다른 기기의 기록 코드를 붙여넣어 합치기">📥 기록 가져오기/병합</button>
+      </div>
+
       <!-- RANKING TABLE -->
       <div class="leaderboard-table-wrap">
         <table class="leaderboard-table">
@@ -525,6 +539,22 @@
       <div class="modal-buttons-row">
         <button id="btn-save-supabase" class="modal-btn" style="background: linear-gradient(135deg, #10b981, #3ecf8e); color: #000; font-weight: 800; border: none;">연결 & 저장</button>
         <button id="btn-close-supabase" class="modal-btn secondary">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SYNC CODE MODAL (기기간 기록 가져오기) -->
+  <div id="sync-import-modal" class="modal-overlay">
+    <div class="modal-content" style="max-width: 480px;">
+      <div class="modal-title" style="color: #00e5ff;">📥 기기간 기록 가져오기</div>
+      <div class="modal-desc">
+        다른 기기(PC/스마트폰/태블릿)에서 [기록 내보내기/복사]한 코드를 아래에 붙여넣으면 현재 기기의 기록과 자동으로 합쳐집니다!
+      </div>
+      <textarea id="sync-code-input" class="ranking-input" style="width: 100%; height: 95px; margin: 12px 0; font-family: monospace; font-size: 11px; box-sizing: border-box; text-align: left; padding: 8px; resize: none;" placeholder="동기화 코드를 여기에 붙여넣으세요..."></textarea>
+      <div id="sync-import-msg" style="font-size: 13px; font-weight: 700; margin-bottom: 12px; min-height: 18px; text-align: center;"></div>
+      <div class="modal-buttons-row">
+        <button id="btn-confirm-import" class="modal-btn gold-btn">병합하여 등록</button>
+        <button id="btn-cancel-import" class="modal-btn secondary">취소</button>
       </div>
     </div>
   </div>

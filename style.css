@@ -1772,6 +1772,89 @@ body, html {
   gap: 12px;
 }
 
+/* DIFFICULTY FILTER TABS */
+.leaderboard-tabs-bar {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin: 10px 0 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding-bottom: 8px;
+}
+
+.lb-tab-btn {
+  flex: 1;
+  padding: 8px 12px;
+  background: rgba(18, 24, 38, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: #889bb0;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+
+.lb-tab-btn:hover {
+  background: rgba(0, 240, 255, 0.15);
+  color: #fff;
+  border-color: rgba(0, 240, 255, 0.4);
+}
+
+.lb-tab-btn.active {
+  background: radial-gradient(circle, rgba(0, 240, 255, 0.25) 0%, rgba(10, 25, 45, 0.9) 100%);
+  border-color: #00f0ff;
+  color: #00f0ff;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.4);
+}
+
+.lb-tab-btn.tab-hard.active {
+  background: radial-gradient(circle, rgba(255, 61, 0, 0.25) 0%, rgba(40, 15, 10, 0.9) 100%);
+  border-color: #ff3d00;
+  color: #ff5722;
+  box-shadow: 0 0 12px rgba(255, 61, 0, 0.4);
+}
+
+/* CROSS-DEVICE SYNC TOOLBAR */
+.leaderboard-sync-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.sync-info-label {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.sync-pill-btn {
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #e2e8f0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sync-pill-btn:hover {
+  background: rgba(0, 240, 255, 0.2);
+  border-color: #00e5ff;
+  color: #00f0ff;
+}
+
+.sync-pill-btn:active {
+  transform: scale(0.96);
+}
+
 .leaderboard-badge {
   background: rgba(0, 240, 255, 0.15);
   border: 1px solid rgba(0, 240, 255, 0.5);
@@ -2059,8 +2142,8 @@ html, body, #game-container {
 
 #joystick-base {
   position: absolute;
-  width: 130px;
-  height: 130px;
+  width: 150px;
+  height: 150px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(0, 229, 255, 0.12) 0%, rgba(10, 20, 35, 0.6) 80%);
   border: 2px solid rgba(0, 229, 255, 0.45);
@@ -2074,8 +2157,8 @@ html, body, #game-container {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 54px;
-  height: 54px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background: radial-gradient(circle, #00f0ff 0%, #0072ff 100%);
   border: 2px solid #fff;
@@ -2138,12 +2221,12 @@ html, body, #game-container {
 }
 
 .touch-btn .t-icon {
-  font-size: 26px;
+  font-size: 28px;
   line-height: 1;
 }
 
 .touch-btn .t-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   margin-top: 3px;
   letter-spacing: 0.5px;
@@ -2151,8 +2234,8 @@ html, body, #game-container {
 
 /* MAIN PARRY BUTTON (BIGGEST & GLOWING GOLD) */
 .touch-btn.parry-btn {
-  width: 90px;
-  height: 90px;
+  width: 102px;
+  height: 102px;
   background: radial-gradient(circle, rgba(255, 215, 0, 0.3) 0%, rgba(30, 20, 10, 0.9) 80%);
   border-color: #ffd700;
   color: #ffd700;
@@ -2160,7 +2243,7 @@ html, body, #game-container {
 }
 
 .touch-btn.parry-btn .t-icon {
-  font-size: 34px;
+  font-size: 40px;
 }
 
 .touch-btn.parry-btn:active {
@@ -2170,8 +2253,8 @@ html, body, #game-container {
 
 /* DASH BUTTON (CYAN FAST) */
 .touch-btn.dash-btn {
-  width: 74px;
-  height: 74px;
+  width: 86px;
+  height: 86px;
   background: radial-gradient(circle, rgba(0, 229, 255, 0.25) 0%, rgba(10, 25, 40, 0.9) 80%);
   border-color: #00e5ff;
   color: #00f0ff;
@@ -2179,13 +2262,13 @@ html, body, #game-container {
 }
 
 .touch-btn.dash-btn .t-icon {
-  font-size: 28px;
+  font-size: 32px;
 }
 
 /* ULTIMATE BUTTON */
 .touch-btn.ult-btn {
-  width: 66px;
-  height: 66px;
+  width: 78px;
+  height: 78px;
   background: rgba(30, 15, 20, 0.85);
   border-color: #555;
   color: #777;
@@ -2208,8 +2291,8 @@ html, body, #game-container {
 
 /* COMPACT AUTO-AIM TOUCH BUTTON */
 .touch-btn.sm-btn {
-  width: 58px;
-  height: 58px;
+  width: 68px;
+  height: 68px;
   background: rgba(18, 24, 38, 0.85);
   border-color: rgba(255, 255, 255, 0.3);
   color: #90a4ae;
@@ -2223,7 +2306,7 @@ html, body, #game-container {
 }
 
 .touch-btn.sm-btn .t-icon {
-  font-size: 20px;
+  font-size: 24px;
 }
 
 /* MEDIA QUERIES FOR IPAD & TOUCH DEVICES */

@@ -389,6 +389,15 @@ class RankingManager {
     this.supabaseConfigKey = 'LEET_SUPABASE_CONFIG_V1';
     this.supabaseClient = null;
     this.isOnline = false;
+
+    // Free Tier Ultra-Saving In-Memory Cache (60s TTL)
+    // Prevents redundant Supabase API hits and keeps bandwidth usage minimal
+    this.cache = {
+      data: null,
+      timestamp: 0,
+      ttl: 60 * 1000 // 60 seconds TTL
+    };
+
     this.defaultRankings = [
       { id: 'def1', name: '리트만점고양이', timeSecs: 74.28, timeStr: '01:14.28', diff: '불수능', parries: 18, date: '2026.11.20' },
       { id: 'def2', name: '로스쿨수석냥', timeSecs: 89.54, timeStr: '01:29.54', diff: '불수능', parries: 15, date: '2026.11.22' },
@@ -492,28 +501,38 @@ class RankingManager {
     }
   }
 
-  async getRankings() {
-    if (this.supabaseClient) {
+  async getRankings(diffFilter = 'ALL', forceRefresh = false) {
+    const now = Date.now();
+    let allRecords = null;
+
+    // 1. FREE-TIER ULTRA-SAVING: In-memory cache check (60s TTL)
+    // Satisfies all difficulty tab switches and modal re-opens with 0 API calls!
+    if (!forceRefresh && this.cache.data && (now - this.cache.timestamp < this.cache.ttl)) {
+      allRecords = this.cache.data;
+    } else if (this.supabaseClient) {
       try {
+        // Only select required columns and limit to top 30 to minimize egress bandwidth
         const { data, error } = await this.supabaseClient
           .from('leet_rankings')
-          .select('*')
+          .select('id, name, time_secs, time_str, difficulty, parries, created_at')
           .order('time_secs', { ascending: true })
-          .limit(20);
+          .limit(30);
 
         if (!error && Array.isArray(data)) {
           this.isOnline = true;
-          if (data.length > 0) {
-            return data.map(item => ({
-              id: item.id,
-              name: item.name,
-              timeSecs: parseFloat(item.time_secs),
-              timeStr: item.time_str,
-              diff: item.difficulty,
-              parries: item.parries || 0,
-              date: item.created_at ? new Date(item.created_at).toISOString().slice(0, 10).replace(/-/g, '.') : '-'
-            }));
-          }
+          allRecords = data.map(item => ({
+            id: item.id,
+            name: item.name,
+            timeSecs: parseFloat(item.time_secs),
+            timeStr: item.time_str,
+            diff: item.difficulty,
+            parries: item.parries || 0,
+            date: item.created_at ? new Date(item.created_at).toISOString().slice(0, 10).replace(/-/g, '.') : '-'
+          }));
+          // Save in memory cache and mirror to local storage
+          this.cache.data = allRecords;
+          this.cache.timestamp = now;
+          this.saveRankings(allRecords);
         } else if (error) {
           console.warn("Supabase query error:", error);
           this.isOnline = false;
@@ -523,7 +542,81 @@ class RankingManager {
         this.isOnline = false;
       }
     }
-    return this.getLocalRankings();
+
+    if (!allRecords) {
+      allRecords = this.getLocalRankings();
+    }
+
+    // Zero-cost client-side difficulty filtering in memory:
+    if (diffFilter === 'HARD') {
+      return allRecords.filter(item => item.diff === '불수능');
+    } else if (diffFilter === 'NORMAL') {
+      return allRecords.filter(item => item.diff === '보통');
+    }
+    return allRecords;
+  }
+
+  exportSyncCode() {
+    try {
+      const list = this.getLocalRankings();
+      const payload = {
+        app: 'LEET_BOSS_GAME',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        rankings: list
+      };
+      return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    } catch (e) {
+      console.error("Export error:", e);
+      return '';
+    }
+  }
+
+  importAndMerge(code) {
+    if (!code || typeof code !== 'string') {
+      return { success: false, message: '올바른 코드를 입력해주세요.' };
+    }
+    try {
+      let jsonStr = '';
+      try {
+        jsonStr = decodeURIComponent(escape(atob(code.trim())));
+      } catch (e) {
+        jsonStr = code.trim();
+      }
+      const data = JSON.parse(jsonStr);
+      const incoming = Array.isArray(data) ? data : (data.rankings || []);
+      if (!Array.isArray(incoming) || incoming.length === 0) {
+        return { success: false, message: '가져올 유효한 기록 데이터가 없습니다.' };
+      }
+
+      const current = this.getLocalRankings();
+      let addedCount = 0;
+
+      for (const item of incoming) {
+        if (!item || !item.name || typeof item.timeSecs !== 'number') continue;
+        const exists = current.some(c => 
+          (c.name === item.name && Math.abs(c.timeSecs - item.timeSecs) < 0.05) || (c.id && c.id === item.id)
+        );
+        if (!exists) {
+          current.push({
+            id: item.id || ('local_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4)),
+            name: String(item.name).slice(0, 10),
+            timeSecs: parseFloat(item.timeSecs.toFixed(2)),
+            timeStr: item.timeStr || `${Math.floor(item.timeSecs)}s`,
+            diff: item.diff === '불수능' ? '불수능' : '보통',
+            parries: item.parries || 0,
+            date: item.date || new Date().toISOString().slice(0, 10).replace(/-/g, '.')
+          });
+          addedCount++;
+        }
+      }
+
+      current.sort((a, b) => a.timeSecs - b.timeSecs);
+      this.saveRankings(current.slice(0, 30));
+      return { success: true, count: addedCount, total: current.length };
+    } catch (err) {
+      return { success: false, message: '동기화 코드 해석 실패: 올바른 형식이 아닙니다.' };
+    }
   }
 
   async addScore(name, timeSecs, diff, parries) {
@@ -572,7 +665,8 @@ class RankingManager {
         if (!error && data && data.length > 0) {
           const inserted = data[0];
           this.isOnline = true;
-          const all = await this.getRankings();
+          this.cache.data = null; // Invalidate cache on new score registration
+          const all = await this.getRankings('ALL', true);
           const globalRank = all.findIndex(e => e.id === inserted.id) + 1;
           return {
             rank: globalRank > 0 ? globalRank : 1,
@@ -685,6 +779,7 @@ class BossGame {
     this.rankingManager = new RankingManager();
     this.lastVictoryTimeSecs = 0;
     this.isVictoryRegistered = false;
+    this.leaderboardFilter = 'ALL'; // 'ALL', 'NORMAL', 'HARD'
 
     // Surveillance Cameras (2페이즈부터 소환되는 초소형 감시 카메라)
     this.surveillanceCameras = [];
@@ -702,7 +797,7 @@ class BossGame {
 
     // Mobile & Tablet Touch Detection & Virtual Controls
     this.isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia('(pointer: coarse)').matches);
-    this.joystick = { active: false, touchId: null, startX: 0, startY: 0, dx: 0, dy: 0, maxR: 45 };
+    this.joystick = { active: false, touchId: null, startX: 0, startY: 0, dx: 0, dy: 0, maxR: 55 };
 
     // Keys and Mouse
     this.keys = {};
@@ -722,6 +817,7 @@ class BossGame {
       dashTimer: 0,
       dashCooldown: 0,
       dashDir: { x: 0, y: 0 },
+      lastMoveDir: { x: 0, y: -1 },
       isInvulnerable: false,
       invulnTimer: 0,
       isParrying: false,
@@ -956,6 +1052,76 @@ class BossGame {
         if (confirm('명예의 전당 로컬 기록을 초기화하시겠습니까? (기본 랭킹으로 복구됩니다)')) {
           this.rankingManager.reset();
           await this.renderLeaderboard();
+        }
+      });
+    }
+
+    // Leaderboard Difficulty Filter Tabs
+    document.querySelectorAll('.lb-tab-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const diff = e.currentTarget.dataset.diff;
+        this.renderLeaderboard(null, diff);
+      });
+    });
+
+    // Cross-Device Sync Export Button
+    const syncExportBtn = document.getElementById('btn-sync-export');
+    if (syncExportBtn) {
+      syncExportBtn.addEventListener('click', async () => {
+        const code = this.rankingManager.exportSyncCode();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try {
+            await navigator.clipboard.writeText(code);
+            alert('📋 랭킹 동기화 코드가 클립보드에 복사되었습니다!\n\n다른 기기(스마트폰/태블릿)에서 [기록 가져오기/병합] 버튼을 눌러 붙여넣으면 즉시 순위표가 동기화됩니다.');
+          } catch (e) {
+            prompt('아래 동기화 코드를 복사하여 다른 기기에서 가져오기를 실행하세요:', code);
+          }
+        } else {
+          prompt('아래 동기화 코드를 복사하여 다른 기기에서 가져오기를 실행하세요:', code);
+        }
+      });
+    }
+
+    // Cross-Device Sync Import Modal Handlers
+    const syncImportBtn = document.getElementById('btn-sync-import');
+    const syncModal = document.getElementById('sync-import-modal');
+    const syncCodeInput = document.getElementById('sync-code-input');
+    const syncMsg = document.getElementById('sync-import-msg');
+
+    if (syncImportBtn && syncModal) {
+      syncImportBtn.addEventListener('click', () => {
+        if (syncCodeInput) syncCodeInput.value = '';
+        if (syncMsg) syncMsg.innerText = '';
+        syncModal.style.display = 'flex';
+      });
+    }
+
+    const cancelImportBtn = document.getElementById('btn-cancel-import');
+    if (cancelImportBtn && syncModal) {
+      cancelImportBtn.addEventListener('click', () => {
+        syncModal.style.display = 'none';
+      });
+    }
+
+    const confirmImportBtn = document.getElementById('btn-confirm-import');
+    if (confirmImportBtn && syncModal && syncCodeInput) {
+      confirmImportBtn.addEventListener('click', async () => {
+        const code = syncCodeInput.value.trim();
+        const res = this.rankingManager.importAndMerge(code);
+        if (res.success) {
+          if (syncMsg) {
+            syncMsg.style.color = '#3ecf8e';
+            syncMsg.innerText = `✅ 성공! ${res.count}개의 새로운 기록이 병합되었습니다.`;
+          }
+          setTimeout(() => {
+            syncModal.style.display = 'none';
+            this.renderLeaderboard();
+          }, 700);
+        } else {
+          if (syncMsg) {
+            syncMsg.style.color = '#ff5252';
+            syncMsg.innerText = `❌ ${res.message}`;
+          }
         }
       });
     }
@@ -1363,17 +1529,28 @@ class BossGame {
     this.renderLeaderboard(highlightId);
   }
 
-  async renderLeaderboard(highlightId = null) {
+  async renderLeaderboard(highlightId = null, filter = this.leaderboardFilter || 'ALL') {
+    this.leaderboardFilter = filter;
+
+    // Update active tab buttons
+    document.querySelectorAll('.lb-tab-btn').forEach(btn => {
+      if (btn.dataset.diff === filter) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    });
+
     const tbody = document.getElementById('leaderboard-tbody');
     if (!tbody) return;
 
     tbody.innerHTML = `<tr><td colspan="6" style="padding: 28px; color: #00f0ff; font-weight: 700;">⚡ 랭킹을 실시간으로 동기화하는 중...</td></tr>`;
 
-    const list = await this.rankingManager.getRankings();
+    const list = await this.rankingManager.getRankings(filter);
     this.updateSupabaseBadge();
 
     if (!list || list.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" style="padding: 24px; color: #889bb0;">등록된 기록이 없습니다. 최초의 정복자가 되어보세요!</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="padding: 24px; color: #889bb0;">해당 난이도의 등록된 기록이 없습니다. 최초의 정복자가 되어보세요!</td></tr>`;
       return;
     }
 
@@ -1464,16 +1641,27 @@ class BossGame {
       this.player.invulnTimer = 16;
       this.audio.playDash();
 
-      // Direction based on keys or current facing
+      // Direction based on keys, virtual joystick, or current movement/facing
       let dx = 0, dy = 0;
       if (this.keys['w'] || this.keys['arrowup']) dy -= 1;
       if (this.keys['s'] || this.keys['arrowdown']) dy += 1;
       if (this.keys['a'] || this.keys['arrowleft']) dx -= 1;
       if (this.keys['d'] || this.keys['arrowright']) dx += 1;
 
+      // Incorporate Mobile/Tablet Virtual Joystick
+      if (this.joystick && this.joystick.active && (this.joystick.dx !== 0 || this.joystick.dy !== 0)) {
+        dx += this.joystick.dx;
+        dy += this.joystick.dy;
+      }
+
       if (dx === 0 && dy === 0) {
-        dx = Math.cos(this.player.facingAngle);
-        dy = Math.sin(this.player.facingAngle);
+        if (this.player.lastMoveDir && (this.player.lastMoveDir.x !== 0 || this.player.lastMoveDir.y !== 0)) {
+          dx = this.player.lastMoveDir.x;
+          dy = this.player.lastMoveDir.y;
+        } else {
+          dx = Math.cos(this.player.facingAngle);
+          dy = Math.sin(this.player.facingAngle);
+        }
       } else {
         const len = Math.hypot(dx, dy);
         dx /= len;
@@ -3055,8 +3243,11 @@ class BossGame {
 
       if (p.dashTimer <= 0) p.isDashing = false;
     } else {
-      if (dx !== 0 && dy !== 0) {
+      if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
+        if (len > 0.001) {
+          p.lastMoveDir = { x: dx / len, y: dy / len };
+        }
         if (len > 1) {
           dx /= len;
           dy /= len;
