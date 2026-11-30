@@ -424,13 +424,10 @@ class RankingManager {
     this.supabaseClient = null;
     this.isOnline = false;
 
-    // Free Tier Ultra-Saving In-Memory Cache (60s TTL)
-    // Prevents redundant Supabase API hits and keeps bandwidth usage minimal
-    this.cache = {
-      data: null,
-      timestamp: 0,
-      ttl: 60 * 1000 // 60 seconds TTL
-    };
+    // Free Tier Ultra-Saving Per-Difficulty In-Memory Cache (60s TTL)
+    // Prevents redundant Supabase API hits while ensuring LEET/CHEAT records aren't buried by faster NORMAL/HARD clears
+    this.cacheByDiff = {};
+    this.cacheTtl = 60 * 1000; // 60 seconds TTL
 
     this.defaultRankings = [
       { id: 'def1', name: '리트만점고양이', timeSecs: 74.28, timeStr: '01:14.28', diff: '불수능', parries: 18, date: '2026.11.20' },
@@ -535,26 +532,51 @@ class RankingManager {
     }
   }
 
+  dedupeBestByNameAndDiff(records) {
+    const sorted = [...records].sort((a, b) => a.timeSecs - b.timeSecs);
+    const seen = new Set();
+    return sorted.filter(item => {
+      const key = `${(item.name || '').trim().toLowerCase()}__${item.diff || ''}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
   async getRankings(diffFilter = 'ALL', forceRefresh = false) {
     const now = Date.now();
-    let allRecords = null;
+    const diffDbMap = {
+      LEET: 'LEET',
+      CHEAT: '부정시험',
+      HARD: '불수능',
+      NORMAL: '보통'
+    };
+    const dbDiff = diffDbMap[diffFilter] || null;
+    const cached = this.cacheByDiff[diffFilter];
 
-    // 1. FREE-TIER ULTRA-SAVING: In-memory cache check (60s TTL)
-    // Satisfies all difficulty tab switches and modal re-opens with 0 API calls!
-    if (!forceRefresh && this.cache.data && (now - this.cache.timestamp < this.cache.ttl)) {
-      allRecords = this.cache.data;
-    } else if (this.supabaseClient) {
+    // 1. FREE-TIER ULTRA-SAVING: Per-difficulty in-memory cache (60s TTL)
+    if (!forceRefresh && cached && (now - cached.timestamp < this.cacheTtl)) {
+      return cached.data;
+    }
+
+    if (this.supabaseClient) {
       try {
-        // Only select required columns and limit to top 30 to minimize egress bandwidth
-        const { data, error } = await this.supabaseClient
+        // Query directly per difficulty so slower modes (LEET / 부정시험) are never pushed out of top 30
+        let query = this.supabaseClient
           .from('leet_rankings')
           .select('id, name, time_secs, time_str, difficulty, parries, created_at')
           .order('time_secs', { ascending: true })
           .limit(30);
 
+        if (dbDiff) {
+          query = query.eq('difficulty', dbDiff);
+        }
+
+        const { data, error } = await query;
+
         if (!error && Array.isArray(data)) {
           this.isOnline = true;
-          allRecords = data.map(item => ({
+          const mapped = this.dedupeBestByNameAndDiff(data.map(item => ({
             id: item.id,
             name: item.name,
             timeSecs: parseFloat(item.time_secs),
@@ -562,11 +584,12 @@ class RankingManager {
             diff: item.difficulty,
             parries: item.parries || 0,
             date: item.created_at ? new Date(item.created_at).toISOString().slice(0, 10).replace(/-/g, '.') : '-'
-          }));
-          // Save in memory cache and mirror to local storage
-          this.cache.data = allRecords;
-          this.cache.timestamp = now;
-          this.saveRankings(allRecords);
+          })));
+          this.cacheByDiff[diffFilter] = { data: mapped, timestamp: now };
+          if (diffFilter === 'ALL') {
+            this.saveRankings(mapped);
+          }
+          return mapped;
         } else if (error) {
           console.warn("Supabase query error:", error);
           this.isOnline = false;
@@ -577,19 +600,11 @@ class RankingManager {
       }
     }
 
-    if (!allRecords) {
-      allRecords = this.getLocalRankings();
+    const localRecords = this.dedupeBestByNameAndDiff(this.getLocalRankings());
+    if (dbDiff) {
+      return localRecords.filter(item => item.diff === dbDiff);
     }
-
-    // Zero-cost client-side difficulty filtering in memory:
-    if (diffFilter === 'LEET') {
-      return allRecords.filter(item => item.diff === 'LEET');
-    } else if (diffFilter === 'HARD') {
-      return allRecords.filter(item => item.diff === '불수능');
-    } else if (diffFilter === 'NORMAL') {
-      return allRecords.filter(item => item.diff === '보통');
-    }
-    return allRecords;
+    return localRecords;
   }
 
   async addScore(name, timeSecs, diff, parries) {
@@ -604,31 +619,122 @@ class RankingManager {
     const diffStr = diff === 'CHEAT' ? '부정시험' : (diff === 'LEET' ? 'LEET' : (diff === 'HARD' ? '불수능' : '보통'));
     const parryCount = parries || 0;
 
-    // 1. Always save to local storage as fallback/cache
-    const localList = this.getLocalRankings();
-    const localEntry = {
+    const newTimeSecs = parseFloat(timeSecs.toFixed(2));
+
+    // 1. Always save to local storage as fallback/cache (merge same name + diff to best time)
+    let localList = this.getLocalRankings();
+    const existingLocalIdx = localList.findIndex(
+      e => (e.name || '').trim().toLowerCase() === cleanName.toLowerCase() && e.diff === diffStr
+    );
+    let localEntry = {
       id: 'local_' + Date.now(),
       name: cleanName,
-      timeSecs: parseFloat(timeSecs.toFixed(2)),
+      timeSecs: newTimeSecs,
       timeStr,
       diff: diffStr,
       parries: parryCount,
       date: dateStr
     };
-    localList.push(localEntry);
-    localList.sort((a, b) => a.timeSecs - b.timeSecs);
-    const trimmedLocal = localList.slice(0, 20);
-    this.saveRankings(trimmedLocal);
-    const localRank = trimmedLocal.findIndex(e => e.id === localEntry.id) + 1;
+    let isLocalExistingBest = false;
+    let isLocalUpdatedBest = false;
 
-    // 2. If Supabase is connected, insert to remote DB
+    if (existingLocalIdx !== -1) {
+      if (newTimeSecs < localList[existingLocalIdx].timeSecs) {
+        localList[existingLocalIdx] = localEntry;
+        isLocalUpdatedBest = true;
+      } else {
+        localEntry = localList[existingLocalIdx];
+        isLocalExistingBest = true;
+      }
+    } else {
+      localList.push(localEntry);
+    }
+
+    localList = this.dedupeBestByNameAndDiff(localList);
+    // Keep up to 20 records per difficulty so slower modes (LEET / 부정시험) are never evicted
+    const perDiffCounts = {};
+    const trimmedLocal = localList.filter(item => {
+      const k = item.diff || '보통';
+      perDiffCounts[k] = (perDiffCounts[k] || 0) + 1;
+      return perDiffCounts[k] <= 20;
+    });
+    this.saveRankings(trimmedLocal);
+    const localRank = trimmedLocal.filter(e => e.diff === diffStr).findIndex(e => e.id === localEntry.id) + 1;
+
+    // 2. If Supabase is connected, merge/upsert best record per (name, difficulty)
     if (this.supabaseClient) {
       try {
+        const { data: existingRows } = await this.supabaseClient
+          .from('leet_rankings')
+          .select('id, name, time_secs, time_str, difficulty, parries, created_at')
+          .eq('name', cleanName)
+          .eq('difficulty', diffStr)
+          .order('time_secs', { ascending: true })
+          .limit(5);
+
+        if (Array.isArray(existingRows) && existingRows.length > 0) {
+          const bestRow = existingRows[0];
+          const bestTime = parseFloat(bestRow.time_secs);
+
+          if (newTimeSecs >= bestTime) {
+            this.isOnline = true;
+            const sameDiffList = await this.getRankings(diff, true);
+            const globalRank = sameDiffList.findIndex(e => e.id === bestRow.id) + 1;
+            return {
+              rank: globalRank > 0 ? globalRank : 1,
+              entry: {
+                id: bestRow.id,
+                name: bestRow.name,
+                timeSecs: bestTime,
+                timeStr: bestRow.time_str,
+                diff: bestRow.difficulty,
+                parries: bestRow.parries || 0,
+                date: bestRow.created_at ? new Date(bestRow.created_at).toISOString().slice(0, 10).replace(/-/g, '.') : dateStr
+              },
+              online: true,
+              isExistingBest: true
+            };
+          }
+
+          // New record is faster! Try updating existing row to save DB storage
+          const { data: updData, error: updErr } = await this.supabaseClient
+            .from('leet_rankings')
+            .update({
+              time_secs: newTimeSecs,
+              time_str: timeStr,
+              parries: parryCount
+            })
+            .eq('id', bestRow.id)
+            .select();
+
+          if (!updErr && updData && updData.length > 0) {
+            const updated = updData[0];
+            this.isOnline = true;
+            this.cacheByDiff = {};
+            const sameDiffList = await this.getRankings(diff, true);
+            const globalRank = sameDiffList.findIndex(e => e.id === updated.id) + 1;
+            return {
+              rank: globalRank > 0 ? globalRank : 1,
+              entry: {
+                id: updated.id,
+                name: updated.name,
+                timeSecs: parseFloat(updated.time_secs),
+                timeStr: updated.time_str,
+                diff: updated.difficulty,
+                parries: updated.parries || 0,
+                date: dateStr
+              },
+              online: true,
+              isUpdatedBest: true
+            };
+          }
+        }
+
         const { data, error } = await this.supabaseClient
           .from('leet_rankings')
           .insert([{
             name: cleanName,
-            time_secs: parseFloat(timeSecs.toFixed(2)),
+            time_secs: newTimeSecs,
             time_str: timeStr,
             difficulty: diffStr,
             parries: parryCount
@@ -638,9 +744,9 @@ class RankingManager {
         if (!error && data && data.length > 0) {
           const inserted = data[0];
           this.isOnline = true;
-          this.cache.data = null; // Invalidate cache on new score registration
-          const all = await this.getRankings('ALL', true);
-          const globalRank = all.findIndex(e => e.id === inserted.id) + 1;
+          this.cacheByDiff = {}; // Invalidate per-difficulty cache on new score registration
+          const sameDiffList = await this.getRankings(diff, true);
+          const globalRank = sameDiffList.findIndex(e => e.id === inserted.id) + 1;
           return {
             rank: globalRank > 0 ? globalRank : 1,
             entry: {
@@ -652,7 +758,8 @@ class RankingManager {
               parries: inserted.parries || 0,
               date: dateStr
             },
-            online: true
+            online: true,
+            isUpdatedBest: existingRows && existingRows.length > 0
           };
         }
       } catch (e) {
@@ -661,7 +768,13 @@ class RankingManager {
       }
     }
 
-    return { rank: localRank, entry: localEntry, online: false };
+    return {
+      rank: localRank,
+      entry: localEntry,
+      online: false,
+      isExistingBest: isLocalExistingBest,
+      isUpdatedBest: isLocalUpdatedBest
+    };
   }
 
   reset() {
@@ -951,6 +1064,27 @@ class BossGame {
       slowActive: false,
       slowTimer: 0,
       damageBuffTimer: 0,
+      omrScan: null,
+      omrScanCooldown: 600,
+      elimWall: null,
+      elimWallCooldown: 960,
+      rushState: 'IDLE',
+      rushTimer: 0,
+      rushShots: 0,
+      rushCooldown: 780,
+      boomerangCooldown: 480,
+      proctorCrossCooldown: 0,
+      donutZone: null,
+      donutCooldown: 1140,
+      notes: [],
+      notesTimer: 0,
+      notesCooldown: 1020,
+      chargeActive: false,
+      chargeTimer: 0,
+      chargeHits: 0,
+      chargeTarget: 12,
+      chargeCooldown: 1260,
+      bossGroggyTimer: 0,
     };
 
     // Dynamic Camera Zoom & Focus System (보스 줌인 및 드라마틱 컷신 전환)
@@ -1954,6 +2088,27 @@ class BossGame {
       healOrb: null,
       healOrbCooldown: 600,
       damageBuffTimer: 0,
+      omrScan: null,
+      omrScanCooldown: 540,
+      elimWall: null,
+      elimWallCooldown: 960,
+      rushState: 'IDLE',
+      rushTimer: 0,
+      rushShots: 0,
+      rushCooldown: 780,
+      boomerangCooldown: 480,
+      proctorCrossCooldown: 0,
+      donutZone: null,
+      donutCooldown: 1140,
+      notes: [],
+      notesTimer: 0,
+      notesCooldown: 1020,
+      chargeActive: false,
+      chargeTimer: 0,
+      chargeHits: 0,
+      chargeTarget: 12,
+      chargeCooldown: 1260,
+      bossGroggyTimer: 0,
     };
 
     // Show/hide risk meter
@@ -2120,7 +2275,7 @@ class BossGame {
       else if (rank === 2) medalHtml = `<span class="medal-2">🥈 2위</span>`;
       else if (rank === 3) medalHtml = `<span class="medal-3">🥉 3위</span>`;
 
-      const diffClass = entry.diff === 'LEET' ? 'rank-diff-leet' : (entry.diff === '불수능' ? 'rank-diff-hard' : 'rank-diff-normal');
+      const diffClass = entry.diff === '부정시험' ? 'rank-diff-cheat' : (entry.diff === 'LEET' ? 'rank-diff-leet' : (entry.diff === '불수능' ? 'rank-diff-hard' : 'rank-diff-normal'));
       const isHighlighted = highlightId && entry.id === highlightId;
       const highlightClass = isHighlighted ? 'row-highlight' : '';
 
@@ -2165,8 +2320,16 @@ class BossGame {
     }
     if (regMsg) {
       const serverType = result.online ? '🌐 글로벌 서버' : '💾 로컬 저장소';
-      regMsg.innerText = `🎉 축하합니다! ${serverType} 명예의 전당 ${result.rank}위에 랭크인되었습니다!`;
-      regMsg.style.color = '#69f0ae';
+      if (result.isExistingBest) {
+        regMsg.innerText = `📌 동일 닉네임의 기존 최고 기록(${result.entry.timeStr})이 더 빨라 기존 기록으로 유지되었습니다! (${result.rank}위)`;
+        regMsg.style.color = '#ffd700';
+      } else if (result.isUpdatedBest) {
+        regMsg.innerText = `🔥 신기록 갱신! ${serverType} 명예의 전당 ${result.rank}위에 통합 등록되었습니다!`;
+        regMsg.style.color = '#69f0ae';
+      } else {
+        regMsg.innerText = `🎉 축하합니다! ${serverType} 명예의 전당 ${result.rank}위에 랭크인되었습니다!`;
+        regMsg.style.color = '#69f0ae';
+      }
     }
 
     setTimeout(() => {
@@ -3259,6 +3422,330 @@ class BossGame {
         ce.healOrb = null;
       }
     }
+
+    // 10. OMR Marking Scan ("📑 OMR 마킹 스캔" — 5 horizontal lanes, 1 safe answer lane!)
+    if (ce.bossGroggyTimer > 0) ce.bossGroggyTimer--;
+    if (!ce.omrScan) {
+      ce.omrScanCooldown--;
+      if (ce.omrScanCooldown <= 0) {
+        ce.omrScanCooldown = 1080; // ~18s
+        const laneCount = 5;
+        const safeIdx = Math.floor(Math.random() * laneCount);
+        const topY = this.height * 0.34;
+        const laneH = (this.height * 0.56) / laneCount;
+        const lanes = [];
+        for (let i = 0; i < laneCount; i++) {
+          lanes.push({ y: topY + i * laneH, h: laneH });
+        }
+        ce.omrScan = { lanes, safeIdx, state: 'WARN', timer: 90, hitCooldown: 0 };
+        this.addPopupText(this.width / 2, this.height * 0.28, `📑 OMR 스캔! 정답 ${safeIdx + 1}번 줄로 회피!`, '#00e5ff', 22);
+      }
+    } else {
+      const scan = ce.omrScan;
+      if (scan.hitCooldown > 0) scan.hitCooldown--;
+      scan.timer--;
+      if (scan.state === 'WARN' && scan.timer <= 0) {
+        scan.state = 'FIRE';
+        scan.timer = 36; // 0.6s active beam
+        this.screenShake = 8;
+      } else if (scan.state === 'FIRE') {
+        for (let i = 0; i < scan.lanes.length; i++) {
+          if (i === scan.safeIdx) continue;
+          const lane = scan.lanes[i];
+          if (p.y >= lane.y && p.y <= lane.y + lane.h && scan.hitCooldown <= 0 && !p.isInvulnerable && ce.inspectState !== 'CHECK') {
+            scan.hitCooldown = 30;
+            this.playerTakeDamage(14);
+            ce.riskLevel = Math.min(100, ce.riskLevel + 8);
+          }
+        }
+        if (scan.timer <= 0) ce.omrScan = null;
+      }
+    }
+
+    // 11. Elimination Wall ("✂️ 소거법 압박" — Shrinking red side walls)
+    if (!ce.elimWall) {
+      ce.elimWallCooldown--;
+      if (ce.elimWallCooldown <= 0) {
+        ce.elimWallCooldown = 1560; // ~26s
+        ce.elimWall = {
+          progress: 0, // 0 -> 1 over 210f
+          holdTimer: 90,
+          maxWidth: this.width * 0.28,
+          hitCooldown: 0
+        };
+        this.addPopupText(this.width / 2, this.height * 0.28, '✂️ 소거법 압박! 중앙으로 모여라!', '#ff5252', 22);
+      }
+    } else {
+      const ew = ce.elimWall;
+      if (ew.hitCooldown > 0) ew.hitCooldown--;
+      if (ew.progress < 1) {
+        ew.progress = Math.min(1, ew.progress + 1 / 210);
+      } else {
+        ew.holdTimer--;
+      }
+      const wallW = ew.maxWidth * ew.progress;
+      if ((p.x - p.radius < wallW || p.x + p.radius > this.width - wallW) && ew.hitCooldown <= 0 && !p.isInvulnerable && ce.inspectState !== 'CHECK') {
+        ew.hitCooldown = 45;
+        this.playerTakeDamage(12);
+        ce.riskLevel = Math.min(100, ce.riskLevel + 15);
+        this.addPopupText(p.x, p.y - 30, '✂️ 오답 벽 접촉! 의심도 +15%', '#ff1744', 19);
+      }
+      if (ew.holdTimer <= 0) ce.elimWall = null;
+    }
+
+    // 12. Final 10s Rush ("⏳ 시험 종료 10초 전 러시" — Countdown + 3 aimed heavy bursts)
+    if (ce.rushState === 'IDLE') {
+      ce.rushCooldown--;
+      if (ce.rushCooldown <= 0) {
+        ce.rushCooldown = 1200; // ~20s
+        ce.rushState = 'COUNT';
+        ce.rushTimer = 90; // 1.5s countdown (3..2..1)
+        ce.rushShots = 3;
+      }
+    } else if (ce.rushState === 'COUNT') {
+      if (ce.rushTimer === 90) this.addPopupText(b.x, b.y - 70, '⏳ 종료 임박! 3...', '#ffab00', 24);
+      else if (ce.rushTimer === 60) this.addPopupText(b.x, b.y - 70, '⏳ 2...', '#ff9100', 26);
+      else if (ce.rushTimer === 30) this.addPopupText(b.x, b.y - 70, '⏳ 1... 발사!', '#ff1744', 28);
+      ce.rushTimer--;
+      if (ce.rushTimer <= 0) {
+        ce.rushState = 'FIRE';
+        ce.rushTimer = 1;
+      }
+    } else if (ce.rushState === 'FIRE') {
+      ce.rushTimer--;
+      if (ce.rushTimer <= 0) {
+        if (this.bossBullets.length < 155) {
+          const ang = Math.atan2(p.y - (b.y + b.hoverHeight), p.x - b.x);
+          for (let k = -1; k <= 1; k++) {
+            const a = ang + k * 0.14;
+            this.bossBullets.push({
+              x: b.x,
+              y: b.y + b.hoverHeight,
+              vx: Math.cos(a) * 6.2,
+              vy: Math.sin(a) * 6.2,
+              radius: 10,
+              color: '#ff1744',
+              glow: '#ffd600',
+              type: 'meteor'
+            });
+          }
+        }
+        ce.rushShots--;
+        if (ce.rushShots <= 0) ce.rushState = 'IDLE';
+        else ce.rushTimer = 18;
+      }
+    }
+
+    // 13. Answer Disruption Boomerang ("🌀 정답지 교란" — Pause & turn bullets)
+    ce.boomerangCooldown--;
+    if (ce.boomerangCooldown <= 0) {
+      ce.boomerangCooldown = 840; // ~14s
+      if (this.bossBullets.length < 145) {
+        const count = 6;
+        for (let i = 0; i < count; i++) {
+          const a = (Math.PI * 0.25) + (i / (count - 1)) * (Math.PI * 0.5);
+          this.bossBullets.push({
+            x: b.x,
+            y: b.y + b.hoverHeight,
+            vx: Math.cos(a) * 4.2,
+            vy: Math.sin(a) * 4.2,
+            radius: 8,
+            color: '#e040fb',
+            glow: '#ffffff',
+            type: 'boomerang',
+            boomState: 'OUT',
+            boomTimer: 35,
+            turnSign: i % 2 === 0 ? 1 : -1
+          });
+        }
+        this.addPopupText(b.x, b.y - 60, '🌀 정답지 교란!', '#e040fb', 20);
+      }
+    }
+
+    // 14. Proctor Crossfire ("🔦 감독관 합동 포위" — Boss fans opposite proctor facing)
+    if (ce.proctorActive) {
+      ce.proctorCrossCooldown--;
+      if (ce.proctorCrossCooldown <= 0) {
+        ce.proctorCrossCooldown = 75;
+        if (this.bossBullets.length < 145) {
+          const baseAng = ce.proctorDir === 1 ? Math.PI * 0.72 : Math.PI * 0.28;
+          for (let k = -2; k <= 2; k++) {
+            const a = baseAng + k * 0.16;
+            this.bossBullets.push({
+              x: b.x,
+              y: b.y + b.hoverHeight,
+              vx: Math.cos(a) * 4.4,
+              vy: Math.sin(a) * 4.4,
+              radius: 7,
+              color: '#ff9100',
+              type: 'normal'
+            });
+          }
+        }
+      }
+    } else {
+      ce.proctorCrossCooldown = 30;
+    }
+
+    // 15. Silence Roulette Donut ("🔇 침묵의 룰렛" — Safe inner ring, outer bullet ring!)
+    if (!ce.donutZone) {
+      ce.donutCooldown--;
+      if (ce.donutCooldown <= 0) {
+        ce.donutCooldown = 1500; // ~25s
+        const cx = Math.max(140, Math.min(this.width - 140, this.width * 0.5 + (Math.random() - 0.5) * 160));
+        const cy = Math.max(220, Math.min(this.height - 150, this.height * 0.62));
+        ce.donutZone = { x: cx, y: cy, radius: 92, timer: 132 }; // 2.2s
+        this.addPopupText(cx, cy - 105, '🔇 침묵의 룰렛! 고리 안이 안전지대!', '#80d8ff', 21);
+      }
+    } else {
+      const dz = ce.donutZone;
+      dz.timer--;
+      if (dz.timer === 60 && this.bossBullets.length < 145) {
+        // Outer ring bursts inward around the safe zone
+        const ringCount = 12;
+        for (let i = 0; i < ringCount; i++) {
+          const ang = (Math.PI * 2 * i) / ringCount;
+          const sx = dz.x + Math.cos(ang) * 260;
+          const sy = dz.y + Math.sin(ang) * 260;
+          this.bossBullets.push({
+            x: sx,
+            y: sy,
+            vx: Math.cos(ang) * 3.8,
+            vy: Math.sin(ang) * 3.8,
+            radius: 7,
+            color: '#80d8ff',
+            type: 'normal'
+          });
+        }
+      } else if (dz.timer <= 0) {
+        // Damage player if outside safe donut at detonation
+        if (Math.hypot(p.x - dz.x, p.y - dz.y) > dz.radius && !p.isInvulnerable && ce.inspectState !== 'CHECK') {
+          this.playerTakeDamage(12);
+        }
+        this.createShockwave(dz.x, dz.y, '#80d8ff', dz.radius, 8);
+        ce.donutZone = null;
+      }
+    }
+
+    // 16. Deceptive Golden Parry Bullets ("🔄 기만 답안" — Mixed during flipActive)
+    if (ce.flipActive && this.time % 32 === 0 && this.bossBullets.length < 150) {
+      const ang = Math.atan2(p.y - (b.y + b.hoverHeight), p.x - b.x);
+      this.bossBullets.push({
+        x: b.x,
+        y: b.y + b.hoverHeight,
+        vx: Math.cos(ang) * 4.5,
+        vy: Math.sin(ang) * 4.5,
+        radius: 9,
+        color: '#ffd700',
+        glow: '#ffffff',
+        isGoldenParry: true,
+        type: 'normal'
+      });
+    }
+
+    // 17. Exam Notes Pickup ("📝 기출 족보 줍기" — Collect 2 notes to convert ALL boss bullets to ✓!)
+    if (ce.notes.length === 0) {
+      ce.notesCooldown--;
+      if (ce.notesCooldown <= 0) {
+        ce.notesCooldown = 1680; // ~28s
+        ce.notesTimer = 330; // 5.5s
+        ce.notes = [
+          { x: 110 + Math.random() * Math.max(80, this.width * 0.35), y: this.height * (0.45 + Math.random() * 0.35), radius: 20 },
+          { x: this.width * 0.55 + Math.random() * Math.max(80, this.width * 0.35 - 110), y: this.height * (0.45 + Math.random() * 0.35), radius: 20 }
+        ];
+        this.addPopupText(this.width / 2, this.height * 0.25, '📄 기출 족보 2개 회수 시 탄막 전체 반사!', '#ffd700', 21);
+      }
+    } else {
+      ce.notesTimer--;
+      for (let i = ce.notes.length - 1; i >= 0; i--) {
+        const n = ce.notes[i];
+        if (Math.hypot(p.x - n.x, p.y - n.y) <= p.radius + n.radius + 8) {
+          ce.notes.splice(i, 1);
+        }
+      }
+      if (ce.notes.length === 0) {
+        // Success: convert all active boss bullets into golden checkmarks!
+        let converted = 0;
+        for (const bb of this.bossBullets) {
+          if (this.playerBullets.length >= 45) break;
+          const ang = Math.atan2((b.y + b.hoverHeight) - bb.y, b.x - bb.x);
+          this.playerBullets.push({
+            x: bb.x,
+            y: bb.y,
+            vx: Math.cos(ang) * 16,
+            vy: Math.sin(ang) * 16,
+            radius: 10,
+            color: '#ffd700',
+            damage: 28,
+            isCheckmark: true,
+            invertReduced: false
+          });
+          converted++;
+        }
+        this.bossBullets = [];
+        ce.riskLevel = Math.max(0, ce.riskLevel - 15);
+        this.createShockwave(p.x, p.y, '#ffd700', 220, 12);
+        this.addPopupText(p.x, p.y - 35, `📄 족보 완성! 탄막 ${converted}개 역반사!`, '#ffd700', 24);
+      } else if (ce.notesTimer <= 0) {
+        ce.notes = [];
+        if (this.bossBullets.length < 150) {
+          for (let i = 0; i < 10; i++) {
+            const ang = (Math.PI * 2 * i) / 10;
+            this.bossBullets.push({
+              x: b.x,
+              y: b.y + b.hoverHeight,
+              vx: Math.cos(ang) * 4.6,
+              vy: Math.sin(ang) * 4.6,
+              radius: 8,
+              color: '#ff5252',
+              type: 'normal'
+            });
+          }
+        }
+        this.addPopupText(this.width / 2, this.height * 0.25, '❌ 족보 회수 실패! 광역 탄막 발사!', '#ff5252', 20);
+      }
+    }
+
+    // 18. Cheating Sight Block / Charge Cancel ("⚡ 컨닝 시선 차단" — Hit 12 times in 3.5s to groggy boss!)
+    if (!ce.chargeActive) {
+      ce.chargeCooldown--;
+      if (ce.chargeCooldown <= 0) {
+        ce.chargeCooldown = 1800; // ~30s
+        ce.chargeActive = true;
+        ce.chargeTimer = 210; // 3.5s
+        ce.chargeHits = 0;
+        ce.chargeTarget = 12;
+        this.addPopupText(b.x, b.y - 75, '⚡ 보스 기 모으기! 12타 명중 시 캔슬!', '#00e5ff', 23);
+      }
+    } else {
+      ce.chargeTimer--;
+      if (ce.chargeHits >= ce.chargeTarget) {
+        ce.chargeActive = false;
+        ce.bossGroggyTimer = 120; // 2s groggy
+        ce.damageBuffTimer = 360; // 6s 3x buff
+        this.screenShake = 14;
+        this.createShockwave(b.x, b.y, '#00e5ff', 240, 14);
+        this.addPopupText(b.x, b.y - 75, '💥 차징 캔슬! 2초 그로기 & 🔥데미지 3배!', '#69f0ae', 25);
+      } else if (ce.chargeTimer <= 0) {
+        ce.chargeActive = false;
+        ce.riskLevel = Math.min(100, ce.riskLevel + 15);
+        if (this.bossBullets.length < 145) {
+          for (let i = 0; i < 14; i++) {
+            const ang = (Math.PI * 2 * i) / 14;
+            this.bossBullets.push({
+              x: b.x,
+              y: b.y + b.hoverHeight,
+              vx: Math.cos(ang) * 5.2,
+              vy: Math.sin(ang) * 5.2,
+              radius: 9,
+              color: '#ff1744',
+              type: 'normal'
+            });
+          }
+        }
+        this.addPopupText(b.x, b.y - 75, '⚡ 차징 폭발! 의심도 +15%!', '#ff1744', 22);
+      }
+    }
   }
 
   renderCheatExamGimmicks() {
@@ -3399,7 +3886,116 @@ class BossGame {
       ctx.fillText('💊+HP', ho.x, ho.y + bob);
     }
 
-    // 7. Flip Active / Inspect / Alert Mode subtle HUD banner on canvas
+    // 7. OMR Scan Lanes
+    if (ce.omrScan) {
+      const scan = ce.omrScan;
+      ctx.font = 'bold 14px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < scan.lanes.length; i++) {
+        const lane = scan.lanes[i];
+        const isSafe = i === scan.safeIdx;
+        ctx.globalAlpha = 1;
+        if (isSafe) {
+          ctx.fillStyle = 'rgba(0, 230, 118, 0.14)';
+          ctx.fillRect(0, lane.y, this.width, lane.h);
+          ctx.fillStyle = '#00e676';
+          ctx.fillText(`✓ ${i + 1}번 안전`, 16, lane.y + lane.h / 2);
+        } else if (scan.state === 'WARN') {
+          ctx.fillStyle = 'rgba(255, 23, 68, 0.14)';
+          ctx.fillRect(0, lane.y, this.width, lane.h);
+          ctx.strokeStyle = 'rgba(255, 82, 82, 0.65)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(0, lane.y, this.width, lane.h);
+          ctx.fillStyle = '#ff8a80';
+          ctx.fillText(`✕ ${i + 1}번 위험 (${(scan.timer / 60).toFixed(1)}s)`, 16, lane.y + lane.h / 2);
+        } else {
+          ctx.fillStyle = 'rgba(255, 23, 68, 0.55)';
+          ctx.fillRect(0, lane.y, this.width, lane.h);
+        }
+      }
+    }
+
+    // 8. Elimination Walls
+    if (ce.elimWall) {
+      const ew = ce.elimWall;
+      const wallW = ew.maxWidth * ew.progress;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(255, 23, 68, 0.25)';
+      ctx.fillRect(0, 0, wallW, this.height);
+      ctx.fillRect(this.width - wallW, 0, wallW, this.height);
+      ctx.strokeStyle = '#ff1744';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(wallW, 0); ctx.lineTo(wallW, this.height);
+      ctx.moveTo(this.width - wallW, 0); ctx.lineTo(this.width - wallW, this.height);
+      ctx.stroke();
+    }
+
+    // 9. Silence Roulette Donut Safe Zone
+    if (ce.donutZone) {
+      const dz = ce.donutZone;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(128, 216, 255, 0.14)';
+      ctx.strokeStyle = '#80d8ff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(dz.x, dz.y, dz.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 14px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#80d8ff';
+      ctx.fillText(`🔇 안전 고리 (${(dz.timer / 60).toFixed(1)}s)`, dz.x, dz.y);
+    }
+
+    // 10. Exam Notes Pickups ("📄 족보")
+    if (ce.notes.length > 0) {
+      const bob = Math.sin(this.time * 0.14) * 4;
+      ctx.globalAlpha = 1;
+      ctx.font = 'bold 14px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const n of ce.notes) {
+        ctx.fillStyle = 'rgba(255, 215, 0, 0.25)';
+        ctx.strokeStyle = '#ffd700';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y + bob, n.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(`📄족보`, n.x, n.y + bob);
+      }
+    }
+
+    // 11. Boss Charge Gauge / Groggy Banner
+    if (ce.chargeActive) {
+      const barW = 140;
+      const bx = this.boss.x - barW / 2;
+      const by = this.boss.y - 85;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+      ctx.fillRect(bx, by, barW, 14);
+      ctx.fillStyle = '#00e5ff';
+      ctx.fillRect(bx, by, barW * Math.min(1, ce.chargeHits / ce.chargeTarget), 14);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx, by, barW, 14);
+      ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffd700';
+      ctx.fillText(`⚡ 차징 저지: ${ce.chargeHits}/${ce.chargeTarget} (${(ce.chargeTimer / 60).toFixed(1)}s)`, this.boss.x, by - 10);
+    } else if (ce.bossGroggyTimer > 0) {
+      ctx.globalAlpha = 1;
+      ctx.font = 'bold 16px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#69f0ae';
+      ctx.fillText(`💫 보스 그로기! (${(ce.bossGroggyTimer / 60).toFixed(1)}s)`, this.boss.x, this.boss.y - 85);
+    }
+
+    // 12. Flip Active / Inspect / Alert Mode subtle HUD banner on canvas
     ctx.globalAlpha = 1;
     if (ce.inspectState === 'WARN') {
       ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
@@ -4846,13 +5442,16 @@ class BossGame {
     b.auraAngle += 0.03;
 
     // Execute Attacks according to Phase
+    const isCheatingGroggy = this.difficulty === 'CHEAT' && this.cheatExam.bossGroggyTimer > 0;
     if (this.phase === 1) {
-      const prevLen = this.bossBullets.length;
-      this.bossAttackPhase1();
-      if (this.difficulty === 'CHEAT' && this.cheatExam.flipActive) {
-        for (let i = prevLen; i < this.bossBullets.length; i++) {
-          this.bossBullets[i].x = this.width - this.bossBullets[i].x;
-          this.bossBullets[i].vx = -this.bossBullets[i].vx;
+      if (!isCheatingGroggy) {
+        const prevLen = this.bossBullets.length;
+        this.bossAttackPhase1();
+        if (this.difficulty === 'CHEAT' && this.cheatExam.flipActive) {
+          for (let i = prevLen; i < this.bossBullets.length; i++) {
+            this.bossBullets[i].x = this.width - this.bossBullets[i].x;
+            this.bossBullets[i].vx = -this.bossBullets[i].vx;
+          }
         }
       }
 
@@ -4875,12 +5474,14 @@ class BossGame {
         });
       }
 
-      const prevLen = this.bossBullets.length;
-      this.bossAttackPhase2();
-      if (this.difficulty === 'CHEAT' && this.cheatExam.flipActive) {
-        for (let i = prevLen; i < this.bossBullets.length; i++) {
-          this.bossBullets[i].x = this.width - this.bossBullets[i].x;
-          this.bossBullets[i].vx = -this.bossBullets[i].vx;
+      if (!isCheatingGroggy) {
+        const prevLen = this.bossBullets.length;
+        this.bossAttackPhase2();
+        if (this.difficulty === 'CHEAT' && this.cheatExam.flipActive) {
+          for (let i = prevLen; i < this.bossBullets.length; i++) {
+            this.bossBullets[i].x = this.width - this.bossBullets[i].x;
+            this.bossBullets[i].vx = -this.bossBullets[i].vx;
+          }
         }
       }
 
@@ -5019,6 +5620,9 @@ class BossGame {
             dmg *= 3;
           }
           this.boss.hp -= dmg;
+          if (this.difficulty === 'CHEAT' && this.cheatExam.chargeActive) {
+            this.cheatExam.chargeHits++;
+          }
           this.audio.playPenShot();
 
           // Charge Awakening Gauge on hit (3x faster in Cheating Zone)
@@ -5058,8 +5662,31 @@ class BossGame {
     // Boss Bullets
     for (let i = this.bossBullets.length - 1; i >= 0; i--) {
       const bb = this.bossBullets[i];
-      bb.x += bb.vx;
-      bb.y += bb.vy;
+      if (bb.type === 'boomerang') {
+        if (bb.boomState === 'OUT') {
+          bb.x += bb.vx;
+          bb.y += bb.vy;
+          bb.boomTimer--;
+          if (bb.boomTimer <= 0) {
+            bb.boomState = 'PAUSE';
+            bb.boomTimer = 24;
+          }
+        } else if (bb.boomState === 'PAUSE') {
+          bb.boomTimer--;
+          if (bb.boomTimer <= 0) {
+            bb.boomState = 'TURN';
+            const ang = Math.atan2(this.player.y - bb.y, this.player.x - bb.x) + (bb.turnSign || 1) * 0.28;
+            bb.vx = Math.cos(ang) * 5.2;
+            bb.vy = Math.sin(ang) * 5.2;
+          }
+        } else {
+          bb.x += bb.vx;
+          bb.y += bb.vy;
+        }
+      } else {
+        bb.x += bb.vx;
+        bb.y += bb.vy;
+      }
 
       // Check collision with Player's Parry Barrier
       if (this.player.isParrying) {
@@ -5068,7 +5695,12 @@ class BossGame {
           // Parry & Reflect bullet as Golden Checkmark (✓ 정답의 일격!)
           this.audio.playParry();
           this.screenShake = 6;
-          if (this.difficulty === 'CHEAT' && !this.cheatExam.inInvertZone) {
+          if (this.difficulty === 'CHEAT' && bb.isGoldenParry) {
+            this.cheatExam.riskLevel = Math.max(0, this.cheatExam.riskLevel - 10);
+            this.cheatExam.damageBuffTimer = Math.min(480, this.cheatExam.damageBuffTimer + 120);
+            this.player.hp = Math.min(this.player.maxHp, this.player.hp + 3);
+            this.addPopupText(bb.x, bb.y - 20, "✓ 기만 패링! 의심도-10% & 버프+2s!", "#ffd700", 22);
+          } else if (this.difficulty === 'CHEAT' && !this.cheatExam.inInvertZone) {
             this.player.hp = Math.min(this.player.maxHp, this.player.hp + 3);
             this.addPopupText(bb.x, bb.y - 20, "✓ 정답 반사! (+3 HP)", "#69f0ae", 22);
           } else {
@@ -6274,6 +6906,13 @@ class BossGame {
           this.ctx.strokeStyle = b.glow;
           this.ctx.lineWidth = 1.2;
           this.ctx.stroke();
+        }
+        if (b.isGoldenParry) {
+          this.ctx.fillStyle = '#000';
+          this.ctx.font = 'bold 11px "Noto Sans KR"';
+          this.ctx.textAlign = 'center';
+          this.ctx.textBaseline = 'middle';
+          this.ctx.fillText('✓', 0, 0);
         }
 
         if (b.label) {

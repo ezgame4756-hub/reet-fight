@@ -1935,6 +1935,18 @@ body, html {
   text-shadow: 0 0 10px rgba(255, 215, 0, 0.7);
 }
 
+.lb-tab-btn.tab-cheat.active {
+  background: radial-gradient(circle, rgba(255, 23, 68, 0.35) 0%, rgba(50, 10, 18, 0.9) 100%);
+  border-color: #ff1744;
+  color: #ff1744;
+  box-shadow: 0 0 14px rgba(255, 23, 68, 0.6);
+}
+
+.rank-diff-cheat {
+  color: #ff1744 !important;
+  font-weight: 800;
+}
+
 .leaderboard-badge {
   background: rgba(0, 240, 255, 0.15);
   border: 1px solid rgba(0, 240, 255, 0.5);
