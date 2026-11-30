@@ -259,6 +259,38 @@ body, html {
   transition: width 0.05s linear;
 }
 
+/* 부정 시험 (CHEAT) Risk Meter */
+.risk-meter-wrap {
+  flex-direction: column;
+  margin-top: 4px;
+}
+
+.risk-label {
+  color: #ff8a80;
+  font-weight: 700;
+}
+
+.risk-bar-val {
+  color: #ff5252;
+  font-weight: 800;
+}
+
+.risk-bar-bg {
+  width: 260px;
+  height: 9px;
+  background: #1a0a0d;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 23, 68, 0.55);
+}
+
+.risk-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #ffab00, #ff1744);
+  transition: width 0.1s linear;
+}
+
 /* SKILLS HUD */
 .skills-container {
   display: flex;

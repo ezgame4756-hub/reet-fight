@@ -12,7 +12,11 @@ class SoundEngine {
     this.bgmOscs = [];
     this.bgmGain = null;
     this.masterGain = null;
-    this.isMuted = false;
+    try {
+      this.isMuted = localStorage.getItem('LEET_BOSS_SOUND_MUTED') === 'true';
+    } catch (e) {
+      this.isMuted = false;
+    }
     this.currentPhase = 1;
     this.bgmInterval = null;
   }
@@ -20,105 +24,132 @@ class SoundEngine {
   init() {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.5;
+      this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.65, this.ctx.currentTime);
       this.masterGain.connect(this.ctx.destination);
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume();
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
     }
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      this.init();
+    } else if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return Boolean(this.ctx);
+  }
+
+  toggleMute() {
+    this.ensureContext();
+    this.isMuted = !this.isMuted;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.65, this.ctx.currentTime);
+    }
+    try {
+      localStorage.setItem('LEET_BOSS_SOUND_MUTED', this.isMuted ? 'true' : 'false');
+    } catch (e) {}
+    return this.isMuted;
   }
 
   playPenShot() {
-    if (!this.ctx) return;
+    if (this.isMuted || !this.ensureContext()) return;
+    const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(800 + Math.random() * 200, this.ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(150, this.ctx.currentTime + 0.08);
-    gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+    osc.frequency.setValueAtTime(800 + Math.random() * 200, t);
+    osc.frequency.exponentialRampToValueAtTime(150, t + 0.08);
+    gain.gain.setValueAtTime(0.28, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
     osc.connect(gain);
     gain.connect(this.masterGain);
-    osc.start();
-    osc.stop(this.ctx.currentTime + 0.08);
+    osc.start(t);
+    osc.stop(t + 0.08);
   }
 
   playParry() {
-    if (!this.ctx) return;
-    // Crisp metal gong/crystal ping
+    if (this.isMuted || !this.ensureContext()) return;
+    const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(1200, this.ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(2400, this.ctx.currentTime + 0.2);
-    gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.35);
+    osc.frequency.setValueAtTime(1200, t);
+    osc.frequency.exponentialRampToValueAtTime(2400, t + 0.2);
+    gain.gain.setValueAtTime(0.55, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
     osc.connect(gain);
     gain.connect(this.masterGain);
-    osc.start();
-    osc.stop(this.ctx.currentTime + 0.35);
+    osc.start(t);
+    osc.stop(t + 0.35);
   }
 
   playDash() {
-    if (!this.ctx) return;
+    if (this.isMuted || !this.ensureContext()) return;
+    const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(300, this.ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.15);
-    gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+    osc.frequency.setValueAtTime(320, t);
+    osc.frequency.exponentialRampToValueAtTime(80, t + 0.15);
+    gain.gain.setValueAtTime(0.4, t);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
     osc.connect(gain);
     gain.connect(this.masterGain);
-    osc.start();
-    osc.stop(this.ctx.currentTime + 0.15);
+    osc.start(t);
+    osc.stop(t + 0.15);
   }
 
   playBossShoot() {
-    if (!this.ctx) return;
+    if (this.isMuted || !this.ensureContext()) return;
+    const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(350 + Math.random() * 100, this.ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(120, this.ctx.currentTime + 0.12);
-    gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.12);
+    osc.frequency.setValueAtTime(350 + Math.random() * 100, t);
+    osc.frequency.exponentialRampToValueAtTime(120, t + 0.12);
+    gain.gain.setValueAtTime(0.18, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
     osc.connect(gain);
     gain.connect(this.masterGain);
-    osc.start();
-    osc.stop(this.ctx.currentTime + 0.12);
+    osc.start(t);
+    osc.stop(t + 0.12);
   }
 
   playLaser() {
-    if (!this.ctx) return;
+    if (this.isMuted || !this.ensureContext()) return;
+    const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(180, this.ctx.currentTime);
-    osc.frequency.linearRampToValueAtTime(60, this.ctx.currentTime + 0.5);
-    gain.gain.setValueAtTime(0.35, this.ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.5);
+    osc.frequency.setValueAtTime(200, t);
+    osc.frequency.linearRampToValueAtTime(60, t + 0.5);
+    gain.gain.setValueAtTime(0.38, t);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.5);
     osc.connect(gain);
     gain.connect(this.masterGain);
-    osc.start();
-    osc.stop(this.ctx.currentTime + 0.5);
+    osc.start(t);
+    osc.stop(t + 0.5);
   }
 
   playExplosion() {
-    if (!this.ctx) return;
+    if (this.isMuted || !this.ensureContext()) return;
+    const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'square';
-    osc.frequency.setValueAtTime(100, this.ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(20, this.ctx.currentTime + 0.4);
-    gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.4);
+    osc.frequency.setValueAtTime(120, t);
+    osc.frequency.exponentialRampToValueAtTime(25, t + 0.4);
+    gain.gain.setValueAtTime(0.5, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
     osc.connect(gain);
     gain.connect(this.masterGain);
-    osc.start();
-    osc.stop(this.ctx.currentTime + 0.4);
+    osc.start(t);
+    osc.stop(t + 0.4);
   }
 
   playTensionRiser() {
@@ -313,9 +344,10 @@ class SoundEngine {
   startBGM(phase = 1) {
     this.currentPhase = phase;
     if (this.bgmInterval) clearInterval(this.bgmInterval);
+    this.ensureContext();
 
     let step = 0;
-    const tempo = phase === 1 ? 220 : (phase === 2 ? 170 : (phase === 3 ? 140 : 115));
+    const tempo = phase === 1 ? 210 : (phase === 2 ? 165 : (phase === 3 ? 135 : 115));
 
     // Chords and arpeggios per phase
     const p1Notes = [220, 261.63, 329.63, 392.00, 329.63, 261.63, 220, 196]; // A minor analytical
@@ -324,7 +356,8 @@ class SoundEngine {
     const p4Notes = [98, 146.83, 196, 261.63, 311.13, 392, 493.88, 392]; // D minor void hyper trance
 
     this.bgmInterval = setInterval(() => {
-      if (!this.ctx || this.isMuted) return;
+      if (this.isMuted || !this.ensureContext()) return;
+      const t = this.ctx.currentTime;
       const notes = this.currentPhase === 1 ? p1Notes : (this.currentPhase === 2 ? p2Notes : (this.currentPhase === 3 ? p3Notes : p4Notes));
       const note = notes[step % notes.length];
       const isKick = step % 4 === 0;
@@ -332,27 +365,28 @@ class SoundEngine {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = this.currentPhase === 1 ? 'triangle' : 'sawtooth';
-      osc.frequency.setValueAtTime(note, this.ctx.currentTime);
-      gain.gain.setValueAtTime(this.currentPhase === 1 ? 0.08 : (this.currentPhase === 4 ? 0.14 : 0.12), this.ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.18);
+      osc.frequency.setValueAtTime(note, t);
+      const bgmVol = this.currentPhase === 1 ? 0.16 : (this.currentPhase === 4 ? 0.22 : 0.18);
+      gain.gain.setValueAtTime(bgmVol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
       osc.connect(gain);
       gain.connect(this.masterGain);
-      osc.start();
-      osc.stop(this.ctx.currentTime + 0.18);
+      osc.start(t);
+      osc.stop(t + 0.18);
 
       // Bass beat on phase 2, 3 & 4
       if (this.currentPhase >= 2 && isKick) {
         const kickOsc = this.ctx.createOscillator();
         const kickGain = this.ctx.createGain();
         kickOsc.type = 'sine';
-        kickOsc.frequency.setValueAtTime(110, this.ctx.currentTime);
-        kickOsc.frequency.exponentialRampToValueAtTime(25, this.ctx.currentTime + 0.15);
-        kickGain.gain.setValueAtTime(this.currentPhase === 4 ? 0.45 : 0.3, this.ctx.currentTime);
-        kickGain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.15);
+        kickOsc.frequency.setValueAtTime(110, t);
+        kickOsc.frequency.exponentialRampToValueAtTime(25, t + 0.15);
+        kickGain.gain.setValueAtTime(this.currentPhase === 4 ? 0.5 : 0.38, t);
+        kickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
         kickOsc.connect(kickGain);
         kickGain.connect(this.masterGain);
-        kickOsc.start();
-        kickOsc.stop(this.ctx.currentTime + 0.15);
+        kickOsc.start(t);
+        kickOsc.stop(t + 0.15);
       }
 
       step++;
@@ -567,7 +601,7 @@ class RankingManager {
     const now = new Date();
     const dateStr = `${now.getFullYear()}.${(now.getMonth()+1).toString().padStart(2,'0')}.${now.getDate().toString().padStart(2,'0')}`;
     const cleanName = (name || '열혈수험생').trim().slice(0, 10);
-    const diffStr = diff === 'LEET' ? 'LEET' : (diff === 'HARD' ? '불수능' : '보통');
+    const diffStr = diff === 'CHEAT' ? '부정시험' : (diff === 'LEET' ? 'LEET' : (diff === 'HARD' ? '불수능' : '보통'));
     const parryCount = parries || 0;
 
     // 1. Always save to local storage as fallback/cache
@@ -892,6 +926,32 @@ class BossGame {
     // Surveillance Cameras (2페이즈부터 소환되는 초소형 감시 카메라)
     this.surveillanceCameras = [];
 
+    // 부정 시험 (CHEAT) mode gimmick state
+    this.cheatExam = {
+      riskLevel: 0,
+      proctorActive: false,
+      proctorX: 0,
+      proctorDir: 1,
+      proctorSpawnTimer: 0,
+      proctorDetectTimer: 0,
+      proctorAlertTimer: 0,
+      noiseWaves: [],
+      noiseCooldown: 0,
+      invertZones: [],
+      invertZoneCooldown: 0,
+      inInvertZone: false,
+      cheatZone: null,
+      cheatZoneCooldown: 0,
+      flipActive: false,
+      flipTimer: 0,
+      flipWarningTimer: 0,
+      flipCooldown: 0,
+      alertMode: false,
+      alertTimer: 0,
+      slowActive: false,
+      slowTimer: 0,
+    };
+
     // Dynamic Camera Zoom & Focus System (보스 줌인 및 드라마틱 컷신 전환)
     this.cameraZoom = 1.0;
     this.targetCameraZoom = 1.0;
@@ -1123,6 +1183,11 @@ class BossGame {
           document.getElementById('diff-text').innerText = '난이도: LEET 시험 (LEET)';
           document.getElementById('diff-text').style.color = '#ffd700';
           this.addPopupText(this.width / 2, this.height * 0.4, "⚡👑 LEET 시험 모드 활성화! 보스 HP +50% & 5페이즈 브레인 풀악셀!", "#ffd700", 22);
+        } else if (this.difficulty === 'LEET') {
+          this.difficulty = 'CHEAT';
+          document.getElementById('diff-text').innerText = '난이도: 부정 시험 (CHEAT)';
+          document.getElementById('diff-text').style.color = '#ff1744';
+          this.addPopupText(this.width / 2, this.height * 0.4, "🚨 부정 시험 모드! 감독관의 눈을 피하라!", "#ff1744", 22);
         } else {
           this.difficulty = 'NORMAL';
           document.getElementById('diff-text').innerText = '난이도: 보통 (NORMAL)';
@@ -1136,12 +1201,14 @@ class BossGame {
     const soundBtn = document.getElementById('menu-btn-sound');
     if (soundBtn) {
       soundBtn.addEventListener('click', () => {
-        this.audio.isMuted = !this.audio.isMuted;
-        if (this.audio.masterGain) {
-          this.audio.masterGain.gain.value = this.audio.isMuted ? 0 : 0.5;
+        const isMuted = this.audio.toggleMute();
+        const icon = document.getElementById('sound-icon');
+        const text = document.getElementById('sound-text');
+        if (icon) icon.innerText = isMuted ? '🔇' : '🔊';
+        if (text) text.innerText = isMuted ? '사운드: OFF' : '사운드: ON';
+        if (!isMuted) {
+          this.audio.playPenShot();
         }
-        document.getElementById('sound-icon').innerText = this.audio.isMuted ? '🔇' : '🔊';
-        document.getElementById('sound-text').innerText = this.audio.isMuted ? '사운드: OFF' : '사운드: ON';
       });
     }
 
@@ -1497,16 +1564,22 @@ class BossGame {
     bindTouchAction('touch-btn-ult', () => this.performUltimate());
     bindTouchAction('touch-btn-autoaim', () => this.toggleAutoAim());
 
-    // 3. Audio Context Unlock on initial touch anywhere
+    // 3. Audio Context Unlock on any user interaction (Mobile & Desktop Autoplay Support)
     const unlockAudio = () => {
-      if (this.audio && this.audio.ctx && this.audio.ctx.state === 'suspended') {
-        this.audio.ctx.resume();
+      if (this.audio) {
+        this.audio.ensureContext();
       }
       window.removeEventListener('touchstart', unlockAudio);
       window.removeEventListener('touchend', unlockAudio);
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('mousedown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
     };
     window.addEventListener('touchstart', unlockAudio, { passive: true });
     window.addEventListener('touchend', unlockAudio, { passive: true });
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('mousedown', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio, { passive: true });
   }
 
   initUI() {
@@ -1524,6 +1597,12 @@ class BossGame {
       touchBtnParry: document.getElementById('touch-btn-parry'),
       touchBtnDash: document.getElementById('touch-btn-dash')
     };
+    // Sync sound toggle button UI state
+    const soundIcon = document.getElementById('sound-icon');
+    const soundText = document.getElementById('sound-text');
+    if (soundIcon) soundIcon.innerText = this.audio.isMuted ? '🔇' : '🔊';
+    if (soundText) soundText.innerText = this.audio.isMuted ? '사운드: OFF' : '사운드: ON';
+
     this.updateHUD();
     this.updateAutoAimUI();
     this.updateHUDKeybindBadges();
@@ -1725,8 +1804,41 @@ class BossGame {
     this.battlePlayFrames = 0;
     this.stats = { parries: 0 };
 
+    // Reset CHEAT mode gimmick state
+    this.cheatExam = {
+      riskLevel: 0,
+      proctorActive: false,
+      proctorX: 0,
+      proctorY: 0,
+      proctorDir: 1,
+      proctorSpawnTimer: 1080,
+      proctorDetectTimer: 0,
+      proctorAlertTimer: 0,
+      noiseWaves: [],
+      noiseCooldown: 600,
+      invertZones: [],
+      invertZoneCooldown: 900,
+      inInvertZone: false,
+      cheatZone: null,
+      cheatZoneCooldown: 1200,
+      inCheatZone: false,
+      flipActive: false,
+      flipTimer: 0,
+      flipWarningTimer: 0,
+      flipCooldown: 1200,
+      alertMode: false,
+      alertTimer: 0,
+      slowActive: false,
+      slowTimer: 0,
+      freezeTimer: 0,
+    };
+
+    // Show/hide risk meter
+    const riskContainer = document.getElementById('risk-meter-container');
+    if (riskContainer) riskContainer.style.display = this.difficulty === 'CHEAT' ? 'flex' : 'none';
+
     // Apply difficulty
-    this.boss.maxHp = this.difficulty === 'LEET' ? 1800 : (this.difficulty === 'HARD' ? 1200 : 1000);
+    this.boss.maxHp = this.difficulty === 'LEET' ? 1800 : (this.difficulty === 'HARD' ? 1200 : (this.difficulty === 'CHEAT' ? 15000 : 1000));
     this.boss.hp = this.boss.maxHp;
 
     this.player.hp = this.player.maxHp;
@@ -1775,10 +1887,11 @@ class BossGame {
     this.targetCameraFocusY = this.height / 2;
 
     // Reset HUD
-    document.getElementById('boss-name-text').innerText = isHard ? '리트냥이 (불수능 모드)' : '리트냥이 (LEET 만점자)';
-    document.getElementById('boss-badge').innerText = 'PHASE 1: 통상 모드';
-    document.getElementById('boss-badge').style.borderColor = 'rgba(255, 255, 255, 0.3)';
-    document.getElementById('boss-badge').style.color = '#fff';
+    const isCheat = this.difficulty === 'CHEAT';
+    document.getElementById('boss-name-text').innerText = isCheat ? '리트냥이 (부정 시험)' : (isHard ? '리트냥이 (불수능 모드)' : '리트냥이 (LEET 만점자)');
+    document.getElementById('boss-badge').innerText = isCheat ? '부정 시험: PHASE 1 (통상)' : 'PHASE 1: 통상 모드';
+    document.getElementById('boss-badge').style.borderColor = isCheat ? '#ff1744' : 'rgba(255, 255, 255, 0.3)';
+    document.getElementById('boss-badge').style.color = isCheat ? '#ff1744' : '#fff';
     document.getElementById('boss-badge').style.textShadow = 'none';
     document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #9c27b0, #e91e63, #ff5722)';
 
@@ -1797,6 +1910,9 @@ class BossGame {
     this.state = 'MENU';
     this.audio.stopBGM();
     this.surveillanceCameras = [];
+
+    const riskContainer = document.getElementById('risk-meter-container');
+    if (riskContainer) riskContainer.style.display = 'none';
 
     const mobileControls = document.getElementById('mobile-controls');
     if (mobileControls) mobileControls.style.display = 'none';
@@ -2674,6 +2790,347 @@ class BossGame {
     });
   }
 
+  // ============================================================================
+  // 부정 시험 (CHEAT) GIMMICK SYSTEM (6 Gimmicks, Zero-Lag Canvas Rendering)
+  // ============================================================================
+  updateCheatExamGimmicks() {
+    const ce = this.cheatExam;
+    const p = this.player;
+    const b = this.boss;
+
+    // 1. Risk Meter decay & 100% Alert Mode ("일제 점검")
+    ce.riskLevel = Math.max(0, ce.riskLevel - 0.012);
+    if (ce.riskLevel >= 100 && !ce.alertMode) {
+      ce.alertMode = true;
+      ce.alertTimer = 240; // 4 seconds
+      this.screenShake = 18;
+      this.triggerFlash(0.45);
+      this.addPopupText(this.width / 2, this.height * 0.35, "🚨 일제 점검 발동! (4초)", "#ff1744", 30);
+    }
+
+    if (ce.alertMode) {
+      ce.alertTimer--;
+      // Extreme concentric ring bullets every 24 frames (capped for zero lag)
+      if (ce.alertTimer % 24 === 0 && this.bossBullets.length < 160) {
+        const count = 8;
+        const gapIdx = Math.floor(Math.random() * count);
+        const ringR = 230;
+        for (let i = 0; i < count; i++) {
+          if (i === gapIdx) continue;
+          const angle = (Math.PI * 2 * i) / count + this.time * 0.03;
+          const sx = Math.max(20, Math.min(this.width - 20, p.x + Math.cos(angle) * ringR));
+          const sy = Math.max(60, Math.min(this.height - 60, p.y + Math.sin(angle) * ringR));
+          const toPlayer = Math.atan2(p.y - sy, p.x - sx);
+          this.bossBullets.push({
+            x: sx,
+            y: sy,
+            vx: Math.cos(toPlayer) * 3.6,
+            vy: Math.sin(toPlayer) * 3.6,
+            radius: 7,
+            color: '#ff1744',
+            type: 'normal'
+          });
+        }
+      }
+      if (ce.alertTimer <= 0) {
+        ce.alertMode = false;
+        ce.riskLevel = 50;
+        this.addPopupText(this.width / 2, this.height * 0.35, "일제 점검 종료 (의심도 50%)", "#ffab00", 20);
+      }
+    } else if (ce.riskLevel >= 50 && this.time % 90 === 0 && this.bossBullets.length < 130) {
+      // Risk >= 50%: increased boss attack density
+      const baseAngle = Math.atan2(p.y - b.y, p.x - b.x);
+      for (let k = -2; k <= 2; k++) {
+        const a = baseAngle + k * 0.22;
+        this.bossBullets.push({
+          x: b.x,
+          y: b.y + b.hoverHeight,
+          vx: Math.cos(a) * 4.5,
+          vy: Math.sin(a) * 4.5,
+          radius: 7,
+          color: '#ff5252',
+          type: 'normal'
+        });
+      }
+    }
+
+    // 2. Proctor Patrol ("감독관 순찰")
+    if (ce.proctorAlertTimer > 0) ce.proctorAlertTimer--;
+    if (!ce.proctorActive) {
+      ce.proctorSpawnTimer--;
+      if (ce.proctorSpawnTimer <= 0) {
+        ce.proctorActive = true;
+        ce.proctorDir = Math.random() < 0.5 ? 1 : -1;
+        ce.proctorX = ce.proctorDir === 1 ? -40 : this.width + 40;
+        ce.proctorY = this.height * (0.45 + Math.random() * 0.28);
+        ce.proctorDetectTimer = 0;
+        this.addPopupText(this.width / 2, this.height * 0.3, "🕵️ 감독관 순찰 시작!", "#ffab00", 22);
+      }
+    } else {
+      ce.proctorX += ce.proctorDir * 1.4;
+      const py = ce.proctorY || this.height * 0.55;
+      const dx = p.x - ce.proctorX;
+      const dy = p.y - py;
+      const dist = Math.hypot(dx, dy);
+      const facingAngle = ce.proctorDir === 1 ? 0 : Math.PI;
+      const angleToPlayer = Math.atan2(dy, dx);
+      let angleDiff = Math.abs(angleToPlayer - facingAngle);
+      if (angleDiff > Math.PI) angleDiff = Math.PI * 2 - angleDiff;
+
+      if (dist <= 220 && angleDiff <= Math.PI / 3 && ce.proctorAlertTimer <= 0) {
+        ce.proctorDetectTimer++;
+        if (ce.proctorDetectTimer >= 30) {
+          ce.proctorDetectTimer = 0;
+          ce.proctorAlertTimer = 90;
+          ce.slowActive = true;
+          ce.slowTimer = Math.max(ce.slowTimer, 150); // 2.5s slow
+          ce.riskLevel = Math.min(100, ce.riskLevel + 20);
+          this.screenShake = 8;
+          this.addPopupText(p.x, p.y - 35, "👀 발각! 이동속도 감소 & 의심도 +20%", "#ff1744", 22);
+        }
+      } else {
+        ce.proctorDetectTimer = Math.max(0, ce.proctorDetectTimer - 1);
+      }
+
+      if ((ce.proctorDir === 1 && ce.proctorX > this.width + 80) ||
+          (ce.proctorDir === -1 && ce.proctorX < -80)) {
+        ce.proctorActive = false;
+        ce.proctorSpawnTimer = 1080; // ~18s
+      }
+    }
+
+    // 3. Noise Wave ("소음 간섭 파동")
+    ce.noiseCooldown--;
+    if (ce.noiseCooldown <= 0) {
+      ce.noiseCooldown = 600; // ~10s
+      if (ce.noiseWaves.length < 4) {
+        ce.noiseWaves.push({
+          x: b.x,
+          y: b.y + b.hoverHeight,
+          radius: 20,
+          maxR: 420,
+          hitPlayer: false
+        });
+      }
+    }
+    if (ce.freezeTimer > 0) ce.freezeTimer--;
+    for (let i = ce.noiseWaves.length - 1; i >= 0; i--) {
+      const w = ce.noiseWaves[i];
+      w.radius += 2.6;
+      if (!w.hitPlayer) {
+        const dist = Math.hypot(p.x - w.x, p.y - w.y);
+        if (Math.abs(dist - w.radius) < 16) {
+          w.hitPlayer = true;
+          if (ce.slowActive) {
+            ce.freezeTimer = 60; // 1s freeze on 2x stack
+            this.addPopupText(p.x, p.y - 35, "🧊 소음 중첩! 1초 정지!", "#80d8ff", 22);
+          } else {
+            ce.slowActive = true;
+            ce.slowTimer = Math.max(ce.slowTimer, 90); // 1.5s slow
+            this.addPopupText(p.x, p.y - 35, "🔇 소음 간섭! 이동 감속", "#b388ff", 20);
+          }
+        }
+      }
+      if (w.radius >= w.maxR) ce.noiseWaves.splice(i, 1);
+    }
+
+    // 4. Inversion Zone ("정답 역전 구역")
+    ce.invertZoneCooldown--;
+    if (ce.invertZoneCooldown <= 0) {
+      ce.invertZoneCooldown = 900; // ~15s
+      const count = Math.random() < 0.5 ? 2 : 3;
+      for (let k = 0; k < count && ce.invertZones.length < 3; k++) {
+        ce.invertZones.push({
+          x: 110 + Math.random() * Math.max(100, this.width - 220),
+          y: this.height * (0.38 + Math.random() * 0.42),
+          radius: 72,
+          timer: 480 // 8s
+        });
+      }
+      this.addPopupText(this.width / 2, this.height * 0.25, "⛔ 부정 구역 생성! (패링 반사 무효화)", "#ff5252", 20);
+    }
+    ce.inInvertZone = false;
+    for (let i = ce.invertZones.length - 1; i >= 0; i--) {
+      const z = ce.invertZones[i];
+      z.timer--;
+      if (Math.hypot(p.x - z.x, p.y - z.y) <= z.radius) {
+        ce.inInvertZone = true;
+      }
+      if (z.timer <= 0) ce.invertZones.splice(i, 1);
+    }
+
+    // 5. Cheating Zone ("커닝 특권 존")
+    if (!ce.cheatZone) {
+      ce.inCheatZone = false;
+      ce.cheatZoneCooldown--;
+      if (ce.cheatZoneCooldown <= 0) {
+        ce.cheatZoneCooldown = 1200; // ~20s
+        ce.cheatZone = {
+          x: 120 + Math.random() * Math.max(100, this.width - 240),
+          y: this.height * (0.42 + Math.random() * 0.36),
+          radius: 62,
+          timer: 360, // 6s
+          wasInside: false
+        };
+        this.addPopupText(ce.cheatZone.x, ce.cheatZone.y - 75, "★ 커닝 특권 존! (화력 2배 / 궁 3배)", "#ffd700", 20);
+      }
+    } else {
+      const cz = ce.cheatZone;
+      cz.timer--;
+      const inside = Math.hypot(p.x - cz.x, p.y - cz.y) <= cz.radius;
+      if (inside) {
+        cz.wasInside = true;
+        ce.inCheatZone = true;
+      } else {
+        if (ce.inCheatZone) {
+          // Left zone after entering
+          ce.riskLevel = Math.min(100, ce.riskLevel + 15);
+          this.addPopupText(p.x, p.y - 30, "⚠️ 특권 존 이탈! 의심도 +15%", "#ffab00", 19);
+        }
+        ce.inCheatZone = false;
+      }
+      if (cz.timer <= 0) {
+        if (cz.wasInside && inside) {
+          ce.riskLevel = Math.min(100, ce.riskLevel + 15);
+          this.addPopupText(p.x, p.y - 30, "⚠️ 특권 존 종료! 의심도 +15%", "#ffab00", 19);
+        }
+        ce.inCheatZone = false;
+        ce.cheatZone = null;
+      }
+    }
+
+    // 6. Answer Flip Alert ("답안지 뒤집기 경보")
+    if (ce.flipWarningTimer > 0) {
+      ce.flipWarningTimer--;
+      if (ce.flipWarningTimer <= 0) {
+        ce.flipActive = true;
+        ce.flipTimer = 300; // 5s
+        this.addPopupText(this.width / 2, this.height * 0.32, "🔄 답안지 역전! 탄막 좌우 반전!", "#00e5ff", 24);
+      }
+    } else if (ce.flipActive) {
+      ce.flipTimer--;
+      if (ce.flipTimer <= 0) {
+        ce.flipActive = false;
+      }
+    } else {
+      ce.flipCooldown--;
+      if (ce.flipCooldown <= 0) {
+        ce.flipCooldown = 1200; // ~20s
+        ce.flipWarningTimer = 90; // 1.5s warning
+        this.addPopupText(this.width / 2, this.height * 0.32, "⚠️ 답안지 역전 임박!", "#ffab00", 24);
+      }
+    }
+  }
+
+  renderCheatExamGimmicks() {
+    if (this.difficulty !== 'CHEAT') return;
+    const ctx = this.ctx;
+    const ce = this.cheatExam;
+
+    ctx.save();
+
+    // 1. Inversion Zones (Red circles with "부정")
+    if (ce.invertZones.length > 0) {
+      ctx.font = 'bold 16px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const z of ce.invertZones) {
+        const fade = z.timer < 60 ? z.timer / 60 : 1;
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = 'rgba(255, 23, 68, 0.14)';
+        ctx.strokeStyle = 'rgba(255, 23, 68, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 82, 82, 0.85)';
+        ctx.fillText('✕ 부정 (패링 반감)', z.x, z.y);
+      }
+    }
+
+    // 2. Cheating Zone (Golden pulsing circle)
+    if (ce.cheatZone) {
+      const cz = ce.cheatZone;
+      const pulse = 0.85 + Math.sin(this.time * 0.15) * 0.15;
+      ctx.globalAlpha = cz.timer < 60 ? cz.timer / 60 : 1;
+      ctx.fillStyle = 'rgba(255, 215, 0, 0.18)';
+      ctx.strokeStyle = '#ffd700';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cz.x, cz.y, cz.radius * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 15px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffd700';
+      ctx.fillText('★ 특권 (화력2x)', cz.x, cz.y);
+    }
+
+    // 3. Noise Waves (Faint expanding rings, NO shadowBlur)
+    if (ce.noiseWaves.length > 0) {
+      ctx.lineWidth = 3;
+      for (const w of ce.noiseWaves) {
+        const alpha = Math.max(0, 0.45 * (1 - w.radius / w.maxR));
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#b388ff';
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // 4. Proctor Patrol (Gray silhouette + detection cone)
+    if (ce.proctorActive) {
+      const py = ce.proctorY || this.height * 0.55;
+      const facing = ce.proctorDir === 1 ? 0 : Math.PI;
+      ctx.globalAlpha = 1;
+      // Detection cone
+      const detectRatio = ce.proctorDetectTimer / 30;
+      ctx.fillStyle = detectRatio > 0 ? `rgba(255, 23, 68, ${0.18 + detectRatio * 0.25})` : 'rgba(255, 171, 0, 0.13)';
+      ctx.beginPath();
+      ctx.moveTo(ce.proctorX, py);
+      ctx.arc(ce.proctorX, py, 220, facing - Math.PI / 3, facing + Math.PI / 3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Silhouette body
+      ctx.fillStyle = 'rgba(120, 144, 156, 0.75)';
+      ctx.strokeStyle = '#eceff1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ce.proctorX, py - 14, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(ce.proctorX - 12, py - 2, 24, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffd700';
+      ctx.fillText('감독관', ce.proctorX, py - 30);
+    }
+
+    // 5. Flip Active / Alert Mode subtle HUD banner on canvas
+    ctx.globalAlpha = 1;
+    if (ce.alertMode) {
+      ctx.strokeStyle = `rgba(255, 23, 68, ${0.35 + Math.sin(this.time * 0.3) * 0.2})`;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, this.width - 10, this.height - 10);
+    }
+    if (ce.flipActive) {
+      ctx.font = 'bold 16px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#00e5ff';
+      ctx.fillText(`🔄 답안지 역전 중 (${(ce.flipTimer / 60).toFixed(1)}s)`, this.width / 2, 95);
+    }
+
+    ctx.restore();
+  }
+
   updateSurveillanceCameras() {
     for (let i = this.surveillanceCameras.length - 1; i >= 0; i--) {
       const cam = this.surveillanceCameras[i];
@@ -2731,7 +3188,8 @@ class BossGame {
                   radius: 12,
                   color: '#ffd700',
                   damage: 35,
-                  isCheckmark: true
+                  isCheckmark: true,
+                  invertReduced: this.difficulty === 'CHEAT' && this.cheatExam.inInvertZone
                 });
               }
             } else if (!this.player.isInvulnerable) {
@@ -3038,6 +3496,30 @@ class BossGame {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
+  }
+
+  // ============================================================================
+  // 부정 시험 (CHEAT) DIFFICULTY: Instant Brain Accel form (no cutscene, no HP refill)
+  // ============================================================================
+  triggerCheatBrainAccelForm() {
+    this.phase = 2;
+    this.boss.phase = 2;
+    // No HP refill, no isCutsceneLocked, no CUTSCENE state!
+    this.triggerFlash(0.7);
+    this.screenShake = 22;
+    this.createShockwave(this.boss.x, this.boss.y, '#ff1744', 320, 14);
+    this.createShockwave(this.boss.x, this.boss.y + 30, '#00e5ff', 200, 10);
+    this.addPopupText(this.boss.x, this.boss.y - 90, '⚡ 브레인 악셀 각성! (부정 시험)', '#00e5ff', 32);
+    this.addPopupText(this.boss.x, this.boss.y - 50, '남은 체력으로 계속 싸운다!', '#ff4081', 20);
+    document.getElementById('boss-name-text').innerText = '리트냥이 (브레인 악셀 · 부정 시험)';
+    const badge = document.getElementById('boss-badge');
+    badge.innerText = '부정 시험: 브레인 악셀 (FINAL)';
+    badge.style.borderColor = '#ff1744';
+    badge.style.color = '#ff1744';
+    document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #ff1744 0%, #00e5ff 60%, #d500f9 100%)';
+    this.audio.startBGM(2);
+    // Increase risk level on phase transition
+    this.cheatExam.riskLevel = Math.min(100, this.cheatExam.riskLevel + 15);
   }
 
   triggerBrainAccelCutscene() {
@@ -3847,6 +4329,9 @@ class BossGame {
 
     this.updatePlayer();
     this.updateBoss();
+    if (this.difficulty === 'CHEAT') {
+      this.updateCheatExamGimmicks();
+    }
     this.updateProjectiles();
     this.updateSurveillanceCameras();
     this.updateParticles();
@@ -3872,6 +4357,21 @@ class BossGame {
 
     let speed = p.speed;
     if (p.ultimateActive) speed *= 1.35;
+    if (this.difficulty === 'CHEAT') {
+      if (this.cheatExam.freezeTimer > 0) {
+        speed = 0;
+      } else if (this.cheatExam.slowActive) {
+        speed *= 0.4;
+      }
+      if (this.cheatExam.slowTimer > 0) {
+        this.cheatExam.slowTimer--;
+        if (this.cheatExam.slowTimer <= 0) this.cheatExam.slowActive = false;
+      }
+      // Standing still slowly increases suspicion
+      if (dx === 0 && dy === 0 && !p.isDashing) {
+        this.cheatExam.riskLevel = Math.min(100, this.cheatExam.riskLevel + 0.06);
+      }
+    }
 
     if (p.isDashing) {
       p.x += p.dashDir.x * speed * 2.2;
@@ -3943,8 +4443,9 @@ class BossGame {
     } else if (p.ultimateCooldown > 0) {
       p.ultimateCooldown--;
     } else if (p.ultimateGauge < 100) {
-      // Natural passive charge (+0.025% per frame)
-      p.ultimateGauge = Math.min(100, p.ultimateGauge + 0.025);
+      // Natural passive charge (+0.025% per frame; 3x inside Cheating Zone)
+      const passiveGain = (this.difficulty === 'CHEAT' && this.cheatExam.inCheatZone) ? 0.075 : 0.025;
+      p.ultimateGauge = Math.min(100, p.ultimateGauge + passiveGain);
     }
 
     // Auto-fire while Auto-Aim is on, or attack action active (mouse click or attack key held)
@@ -3952,7 +4453,8 @@ class BossGame {
                        this.isActionActive('attack');
     if (shouldFire && p.shootCooldown <= 0) {
       this.firePlayerPenBullet();
-      p.shootCooldown = p.ultimateActive ? 6 : 8; // rebalanced firing rate
+      const baseCd = p.ultimateActive ? 6 : 8;
+      p.shootCooldown = (this.difficulty === 'CHEAT' && this.cheatExam.inCheatZone) ? Math.max(2, Math.floor(baseCd / 2)) : baseCd;
     }
     if (p.shootCooldown > 0) p.shootCooldown--;
   }
@@ -4035,11 +4537,22 @@ class BossGame {
 
     // Execute Attacks according to Phase
     if (this.phase === 1) {
+      const prevLen = this.bossBullets.length;
       this.bossAttackPhase1();
+      if (this.difficulty === 'CHEAT' && this.cheatExam.flipActive) {
+        for (let i = prevLen; i < this.bossBullets.length; i++) {
+          this.bossBullets[i].x = this.width - this.bossBullets[i].x;
+          this.bossBullets[i].vx = -this.bossBullets[i].vx;
+        }
+      }
 
       // Trigger Phase 2 at 50% HP
       if (b.hp <= b.maxHp * 0.5) {
-        this.triggerBrainAccelCutscene();
+        if (this.difficulty === 'CHEAT') {
+          this.triggerCheatBrainAccelForm();
+        } else {
+          this.triggerBrainAccelCutscene();
+        }
       }
     } else if (this.phase === 2) {
       // Continuous Brain Accel Blue Eye & Aura Sparks
@@ -4056,12 +4569,23 @@ class BossGame {
         });
       }
 
+      const prevLen = this.bossBullets.length;
       this.bossAttackPhase2();
+      if (this.difficulty === 'CHEAT' && this.cheatExam.flipActive) {
+        for (let i = prevLen; i < this.bossBullets.length; i++) {
+          this.bossBullets[i].x = this.width - this.bossBullets[i].x;
+          this.bossBullets[i].vx = -this.bossBullets[i].vx;
+        }
+      }
 
-      // Trigger Phase 3 (Heart Accel) at 0% HP
+      // Trigger Phase 3 (Heart Accel) at 0% HP (CHEAT mode ends in Victory!)
       if (b.hp <= 0) {
         b.hp = 0;
-        this.triggerHeartAccelCutscene();
+        if (this.difficulty === 'CHEAT') {
+          this.triggerVictory();
+        } else {
+          this.triggerHeartAccelCutscene();
+        }
       }
     } else if (this.phase === 3) {
       // Continuous Burning Orange Fire & Blue Brain Flames (Realistic Combustion)
@@ -4178,15 +4702,20 @@ class BossGame {
       if (dist < this.boss.radius + pb.radius) {
         if (!this.boss.isCutsceneLocked && this.boss.teleportState !== 'VANISHED') {
           let dmg = pb.damage;
-          if (this.difficulty === 'LEET' && pb.isCheckmark) {
-            dmg = Math.max(1, Math.round(dmg * 0.25)); // LEET 난이도: 패링 반사 데미지 75% 감소
+          if (pb.isCheckmark) {
+            if (this.difficulty === 'CHEAT') {
+              dmg = pb.invertReduced ? 8 : Math.max(1, Math.round(dmg * 0.25));
+            } else if (this.difficulty === 'LEET') {
+              dmg = Math.max(1, Math.round(dmg * 0.25)); // LEET 난이도: 패링 반사 데미지 75% 감소
+            }
           }
           this.boss.hp -= dmg;
           this.audio.playPenShot();
 
-          // Charge Awakening Gauge on hit
+          // Charge Awakening Gauge on hit (3x faster in Cheating Zone)
           if (this.player.ultimateGauge < 100 && !this.player.ultimateActive && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
-            this.player.ultimateGauge = Math.min(100, this.player.ultimateGauge + 0.75);
+            const ultGain = (this.difficulty === 'CHEAT' && this.cheatExam.inCheatZone) ? 2.25 : 0.75;
+            this.player.ultimateGauge = Math.min(100, this.player.ultimateGauge + ultGain);
           }
 
           // Splatter ink effect
@@ -4246,7 +4775,8 @@ class BossGame {
             radius: 10,
             color: '#ffd700',
             damage: 40,
-            isCheckmark: true
+            isCheckmark: true,
+            invertReduced: this.difficulty === 'CHEAT' && this.cheatExam.inInvertZone
           });
 
           this.bossBullets.splice(i, 1);
@@ -4277,6 +4807,9 @@ class BossGame {
       finalDmg = amount * 0.5; // 궁 활성화 시 받는 피해 -50%
     }
     this.player.hp -= finalDmg;
+    if (this.difficulty === 'CHEAT') {
+      this.cheatExam.riskLevel = Math.min(100, this.cheatExam.riskLevel + 12);
+    }
     this.audio.playExplosion();
     this.screenShake = 10;
     this.triggerFlash(0.25);
@@ -4356,7 +4889,9 @@ class BossGame {
         cdUltimate: document.getElementById('cd-ultimate'),
         slotUltimate: document.getElementById('slot-ultimate'),
         touchBtnUlt: document.getElementById('touch-btn-ult'),
-        touchParryBtn: document.getElementById('touch-btn-parry')
+        touchParryBtn: document.getElementById('touch-btn-parry'),
+        riskBarFill: document.getElementById('risk-bar-fill'),
+        riskBarVal: document.getElementById('risk-bar-val')
       };
     }
     const d = this.dom;
@@ -4374,6 +4909,15 @@ class BossGame {
     const staminaPct = Math.max(0, Math.min(100, (this.player.stamina / this.player.maxStamina) * 100));
     if (d.playerStaminaFill) d.playerStaminaFill.style.width = `${staminaPct}%`;
     if (d.playerStaminaText) d.playerStaminaText.innerText = `${Math.ceil(staminaPct)}%`;
+
+    if (this.difficulty === 'CHEAT') {
+      const risk = Math.max(0, Math.min(100, this.cheatExam.riskLevel));
+      if (d.riskBarFill) {
+        d.riskBarFill.style.width = `${risk}%`;
+        d.riskBarFill.style.background = risk < 40 ? '#69f0ae' : (risk < 70 ? '#ffab00' : '#ff1744');
+      }
+      if (d.riskBarVal) d.riskBarVal.innerText = `${Math.floor(risk)}%`;
+    }
 
     // Skill Cooldown Overlays
     if (d.cdParry) {
@@ -4443,7 +4987,10 @@ class BossGame {
     if (timeEl) timeEl.innerText = this.formatPreciseTime(elapsedSecs);
     if (parryEl) parryEl.innerText = `${this.stats.parries}회`;
     if (diffEl) {
-      if (this.difficulty === 'LEET') {
+      if (this.difficulty === 'CHEAT') {
+        diffEl.innerText = '부정 시험 (CHEAT)';
+        diffEl.style.color = '#ff1744';
+      } else if (this.difficulty === 'LEET') {
         diffEl.innerText = 'LEET 시험 (LEET)';
         diffEl.style.color = '#ffd700';
       } else if (this.difficulty === 'HARD') {
@@ -4552,6 +5099,9 @@ class BossGame {
 
     // Surveillance Cameras & Lasers
     this.renderSurveillanceCameras();
+
+    // 부정 시험 (CHEAT) Gimmicks Overlay
+    this.renderCheatExamGimmicks();
 
     // Teleport Destination Warning (Red Exclamation Mark & Contracting Ring)
     this.renderTeleportLandingWarning();
