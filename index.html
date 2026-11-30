@@ -265,8 +265,8 @@
       </div>
     </div>
 
-    <!-- TRIPLE ACCEL CUTSCENE (불수능 3페이즈 50% HP -> PHASE 4) -->
-    <div id="triple-accel-cutscene" class="cutscene-stage">
+    <!-- TRIPLE ACCEL CUTSCENE (불수능 3페이즈 50% HP -> PHASE 4: 컷신 비활성화 및 모션 전용 전환) -->
+    <div id="triple-accel-cutscene" class="cutscene-stage" style="display: none;">
       <div class="triple-space-backdrop">
         <div class="triple-purple-void"></div>
         <div class="triple-shock-ring ring-1"></div>
@@ -384,6 +384,10 @@
           <span class="btn-icon" id="sound-icon">🔊</span>
           <span class="btn-text" id="sound-text">사운드: ON</span>
         </button>
+        <button id="menu-btn-keybinds" class="menu-btn secondary" title="키 설정 (조작키 변경)">
+          <span class="btn-icon">⌨️</span>
+          <span class="btn-text">키 설정</span>
+        </button>
       </div>
     </div>
 
@@ -401,6 +405,7 @@
       <div class="modal-desc">시험이 잠시 중단되었습니다. 준비되면 계속하세요.</div>
       <div class="modal-buttons-row">
         <button id="pause-resume-btn" class="modal-btn">▶️ 계속하기 (RESUME)</button>
+        <button id="pause-keybinds-btn" class="modal-btn secondary">⌨️ 키 설정</button>
         <button class="modal-btn restart-btn secondary">🔄 재시험 (RETRY)</button>
         <button class="modal-btn menu-return-btn secondary">🏠 메인 메뉴로 (MENU)</button>
       </div>
@@ -565,6 +570,26 @@
       <div class="modal-buttons-row">
         <button id="btn-save-supabase" class="modal-btn" style="background: linear-gradient(135deg, #10b981, #3ecf8e); color: #000; font-weight: 800; border: none;">연결 & 저장</button>
         <button id="btn-close-supabase" class="modal-btn secondary">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KEY SETTINGS MODAL (키 설정 모달) -->
+  <div id="keybinds-modal" class="modal-overlay">
+    <div class="modal-content keybinds-modal-content">
+      <div class="modal-title" style="color: #00f0ff; font-size: 32px; margin-bottom: 6px;">⌨️ 조작 키 설정</div>
+      <div class="modal-desc" style="font-size: 13px; margin-bottom: 12px;">
+        변경하고 싶은 키 버튼을 클릭한 뒤 원하는 키를 누르면 변경됩니다.<br>
+        <span style="color: #94a3b8; font-size: 12px;">(모든 설정은 현재 기기 브라우저에 실시간 자동 저장됩니다)</span>
+      </div>
+
+      <div class="keybinds-list" id="keybinds-list">
+        <!-- Rendered dynamically by JavaScript -->
+      </div>
+
+      <div class="modal-buttons-row" style="margin-top: 14px;">
+        <button id="btn-reset-keybinds" class="modal-btn secondary">🔄 기본값으로 복구</button>
+        <button id="btn-close-keybinds" class="modal-btn primary">✅ 설정 완료 / 닫기</button>
       </div>
     </div>
   </div>

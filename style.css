@@ -2366,3 +2366,110 @@ html, body, #game-container {
     right: 15px;
   }
 }
+
+/* KEY SETTINGS MODAL STYLES */
+#keybinds-modal {
+  z-index: 1100; /* Above pause modal (z-index: 1000) */
+}
+
+.keybinds-modal-content {
+  max-width: 540px;
+  width: 92%;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 26px;
+  box-sizing: border-box;
+  background: rgba(15, 23, 42, 0.96);
+  border: 2px solid rgba(0, 240, 255, 0.4);
+  border-radius: 16px;
+  box-shadow: 0 0 45px rgba(0, 0, 0, 0.85), 0 0 25px rgba(0, 240, 255, 0.2);
+}
+
+.keybinds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 10px 0;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.keybinds-list::-webkit-scrollbar {
+  width: 6px;
+}
+.keybinds-list::-webkit-scrollbar-thumb {
+  background: rgba(0, 240, 255, 0.4);
+  border-radius: 3px;
+}
+
+.keybind-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 8px 14px;
+  transition: all 0.15s ease;
+}
+
+.keybind-row:hover {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: rgba(0, 229, 255, 0.35);
+}
+
+.keybind-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.keybind-icon {
+  font-size: 17px;
+}
+
+.keybind-keys-group {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.key-pill-btn {
+  background: #0f172a;
+  border: 1px solid #334155;
+  color: #00f0ff;
+  font-family: 'Orbitron', 'Noto Sans KR', monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  min-width: 48px;
+  text-align: center;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.key-pill-btn:hover {
+  background: rgba(0, 229, 255, 0.15);
+  border-color: #00e5ff;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
+}
+
+.key-pill-btn.listening {
+  background: rgba(255, 215, 0, 0.25) !important;
+  border-color: #ffd700 !important;
+  color: #ffd700 !important;
+  box-shadow: 0 0 16px rgba(255, 215, 0, 0.8) !important;
+  animation: keyWaitingPulse 0.75s ease-in-out infinite alternate;
+}
+
+@keyframes keyWaitingPulse {
+  0% { transform: scale(0.96); }
+  100% { transform: scale(1.06); }
+}

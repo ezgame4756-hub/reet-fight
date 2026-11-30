@@ -637,6 +637,162 @@ class RankingManager {
 }
 
 // ============================================================================
+// 2.8 KEYBINDINGS & CONTROL SETTINGS MANAGER (Local Persistence per Device)
+// ============================================================================
+class KeybindManager {
+  constructor() {
+    this.storageKey = 'LEET_BOSS_KEYBINDS_V2';
+    this.defaultBindings = {
+      moveUp: { label: '위로 이동', icon: '⬆️', keys: ['w', 'arrowup'] },
+      moveDown: { label: '아래로 이동', icon: '⬇️', keys: ['s', 'arrowdown'] },
+      moveLeft: { label: '좌로 이동', icon: '⬅️', keys: ['a', 'arrowleft'] },
+      moveRight: { label: '우로 이동', icon: '➡️', keys: ['d', 'arrowright'] },
+      attack: { label: '샤프 공격 (발사)', icon: '✒️', keys: ['mouseleft', 'j'] },
+      dash: { label: '수험표 대시', icon: '⚡', keys: ['space', 'shift'] },
+      parry: { label: '오답노트 패링', icon: '📖', keys: ['mouseright', 'k'] },
+      ultimate: { label: '고카페인 각성', icon: '🥫', keys: ['e', 'q'] },
+      autoaim: { label: '자동 조준 토글', icon: '🎯', keys: ['t'] },
+      pause: { label: '일시정지 (PAUSE)', icon: '⏸️', keys: ['escape'] }
+    };
+    this.bindings = this.loadBindings();
+  }
+
+  loadBindings() {
+    try {
+      const saved = localStorage.getItem(this.storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const merged = {};
+        for (const [action, def] of Object.entries(this.defaultBindings)) {
+          const loadedKeys = parsed[action];
+          merged[action] = {
+            ...def,
+            keys: Array.isArray(loadedKeys) && loadedKeys.length > 0
+              ? loadedKeys.map(k => this.normalizeKey(k)).filter(Boolean)
+              : [...def.keys]
+          };
+        }
+        return merged;
+      }
+    } catch (e) {
+      console.warn('Failed to load keybindings from localStorage:', e);
+    }
+    const defaults = {};
+    for (const [k, v] of Object.entries(this.defaultBindings)) {
+      defaults[k] = { ...v, keys: [...v.keys] };
+    }
+    return defaults;
+  }
+
+  saveBindings() {
+    try {
+      const toSave = {};
+      for (const [action, def] of Object.entries(this.bindings)) {
+        toSave[action] = def.keys;
+      }
+      localStorage.setItem(this.storageKey, JSON.stringify(toSave));
+    } catch (e) {
+      console.warn('Failed to save keybindings to localStorage:', e);
+    }
+  }
+
+  reset() {
+    try {
+      localStorage.removeItem(this.storageKey);
+    } catch (e) {}
+    const defaults = {};
+    for (const [k, v] of Object.entries(this.defaultBindings)) {
+      defaults[k] = { ...v, keys: [...v.keys] };
+    }
+    this.bindings = defaults;
+    return this.bindings;
+  }
+
+  normalizeKey(key) {
+    if (!key) return '';
+    const k = String(key).toLowerCase().trim();
+    if (k === ' ' || k === 'space' || k === 'spacebar') return 'space';
+    if (k === 'esc' || k === 'escape') return 'escape';
+    if (k === 'l-click' || k === 'leftclick' || k === 'mouse0') return 'mouseleft';
+    if (k === 'r-click' || k === 'rightclick' || k === 'mouse2') return 'mouseright';
+    if (k === 'm-click' || k === 'middleclick' || k === 'mouse1') return 'mousemiddle';
+    return k;
+  }
+
+  formatKeyName(key) {
+    const k = this.normalizeKey(key);
+    if (k === 'space') return 'SPACE';
+    if (k === 'arrowup') return '↑ (UP)';
+    if (k === 'arrowdown') return '↓ (DOWN)';
+    if (k === 'arrowleft') return '← (LEFT)';
+    if (k === 'arrowright') return '→ (RIGHT)';
+    if (k === 'mouseleft') return 'L-CLICK';
+    if (k === 'mouseright') return 'R-CLICK';
+    if (k === 'mousemiddle') return 'M-CLICK';
+    if (k === 'shift') return 'SHIFT';
+    if (k === 'escape') return 'ESC';
+    if (k === 'tab') return 'TAB';
+    if (k === 'control' || k === 'ctrl') return 'CTRL';
+    if (k === 'alt') return 'ALT';
+    if (k === 'enter') return 'ENTER';
+    if (k === 'backspace') return 'BACK';
+    return k.toUpperCase();
+  }
+
+  formatActionKeys(action) {
+    const b = this.bindings[action];
+    if (!b || !b.keys || b.keys.length === 0) return '없음';
+    return b.keys.map(k => this.formatKeyName(k)).join(' / ');
+  }
+
+  getKeys(action) {
+    return (this.bindings[action] && this.bindings[action].keys) ? this.bindings[action].keys : [];
+  }
+
+  setKey(action, slotIndex, newKey) {
+    if (!this.bindings[action]) return false;
+    const normalized = this.normalizeKey(newKey);
+    if (!normalized) return false;
+
+    const keys = [...this.bindings[action].keys];
+    keys[slotIndex] = normalized;
+
+    // Filter duplicates within the same action
+    const seen = new Set();
+    const uniqueKeys = [];
+    for (const k of keys) {
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        uniqueKeys.push(k);
+      }
+    }
+    this.bindings[action].keys = uniqueKeys;
+    this.saveBindings();
+    return true;
+  }
+
+  matchesEvent(action, e) {
+    const keys = this.getKeys(action);
+    const key = e.key ? e.key.toLowerCase() : '';
+    const code = e.code ? e.code.toLowerCase() : '';
+
+    for (const k of keys) {
+      if (k === 'space' && (code === 'space' || key === ' ')) return true;
+      if (k === 'escape' && (code === 'escape' || key === 'escape')) return true;
+      if (k === 'shift' && (code === 'shiftleft' || code === 'shiftright' || key === 'shift')) return true;
+      if (k === key || k === code) return true;
+    }
+    return false;
+  }
+
+  matchesMouse(action, button) {
+    const keys = this.getKeys(action);
+    const mouseKey = button === 0 ? 'mouseleft' : button === 2 ? 'mouseright' : button === 1 ? 'mousemiddle' : null;
+    return mouseKey ? keys.includes(mouseKey) : false;
+  }
+}
+
+// ============================================================================
 // 3. MAIN GAME CONTROLLER & CANVAS
 // ============================================================================
 class BossGame {
@@ -720,12 +876,15 @@ class BossGame {
     this.phase = 1; // 1: 통상, 2: 브레인 악셀 (50% HP), 3: 하트 악셀 (부활)
     this.difficulty = 'NORMAL'; // 'NORMAL' or 'HARD'
     this.battleStartTime = 0;
+    this.battlePlayFrames = 0; // Fair game ticks counter (60 ticks = 1 sec, immune to frame drops)
     this.stats = { parries: 0 };
     this.screenShake = 0;
     this.time = 0;
 
     // Leaderboard & Clear Time Management
     this.rankingManager = new RankingManager();
+    this.keybindManager = new KeybindManager();
+    this.activeRebind = null; // { action: string, slotIndex: number }
     this.lastVictoryTimeSecs = 0;
     this.isVictoryRegistered = false;
     this.leaderboardFilter = 'ALL'; // 'ALL', 'NORMAL', 'HARD'
@@ -852,23 +1011,45 @@ class BossGame {
     });
 
     window.addEventListener('keydown', (e) => {
+      // Rebinding interceptor
+      if (this.activeRebind) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.handleRebindKey(e);
+        return;
+      }
+
       this.keys[e.key.toLowerCase()] = true;
-      if (e.code === 'Space' || e.key === 'Shift') {
+      if (e.code === 'Space') this.keys['space'] = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.keys['shift'] = true;
+      if (e.code && e.code.toLowerCase().startsWith('arrow')) this.keys[e.code.toLowerCase()] = true;
+
+      if (this.keybindManager.matchesEvent('dash', e)) {
         this.performDash();
       }
-      if (e.key.toLowerCase() === 'k') {
+      if (this.keybindManager.matchesEvent('parry', e)) {
         this.performParry();
       }
-      if (e.key.toLowerCase() === 'e' || e.key.toLowerCase() === 'q') {
+      if (this.keybindManager.matchesEvent('ultimate', e)) {
         this.performUltimate();
       }
-      if (e.code === 'KeyT' || e.key.toLowerCase() === 't') {
+      if (this.keybindManager.matchesEvent('autoaim', e)) {
         this.toggleAutoAim();
+      }
+      if (this.keybindManager.matchesEvent('pause', e)) {
+        this.togglePause();
       }
     });
 
     window.addEventListener('keyup', (e) => {
       this.keys[e.key.toLowerCase()] = false;
+      if (e.code === 'Space') this.keys['space'] = false;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.keys['shift'] = false;
+      if (e.code && e.code.toLowerCase().startsWith('arrow')) this.keys[e.code.toLowerCase()] = false;
+    });
+
+    window.addEventListener('blur', () => {
+      this.keys = {};
     });
 
     this.canvas.addEventListener('mousemove', (e) => {
@@ -879,8 +1060,15 @@ class BossGame {
     this.canvas.addEventListener('mousedown', (e) => {
       if (e.button === 0) { // Left click
         this.mouse.isDown = true;
+        if (this.keybindManager.matchesMouse('parry', 0)) {
+          this.performParry();
+        }
       } else if (e.button === 2) { // Right click
-        this.performParry();
+        if (this.keybindManager.matchesMouse('parry', 2)) {
+          this.performParry();
+        } else if (this.keybindManager.matchesMouse('dash', 2)) {
+          this.performDash();
+        }
       }
     });
 
@@ -891,6 +1079,27 @@ class BossGame {
     });
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Window mouse events for key rebinding
+    window.addEventListener('contextmenu', (e) => {
+      if (this.activeRebind) {
+        e.preventDefault();
+        this.keybindManager.setKey(this.activeRebind.action, this.activeRebind.slotIndex, 'mouseright');
+        this.activeRebind = null;
+        this.renderKeybindsModal();
+        this.updateHUDKeybindBadges();
+      }
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      if (this.activeRebind && e.button === 1) { // Middle click
+        e.preventDefault();
+        this.keybindManager.setKey(this.activeRebind.action, this.activeRebind.slotIndex, 'mousemiddle');
+        this.activeRebind = null;
+        this.renderKeybindsModal();
+        this.updateHUDKeybindBadges();
+      }
+    });
 
     // --- MAIN MENU NAVIGATION BUTTONS ---
     const startBtn = document.getElementById('menu-btn-start');
@@ -956,31 +1165,52 @@ class BossGame {
     const inGamePauseBtn = document.getElementById('btn-in-game-pause');
     if (inGamePauseBtn) {
       inGamePauseBtn.addEventListener('click', () => {
-        if (this.state === 'PLAYING') {
-          this.state = 'PAUSED';
-          document.getElementById('pause-modal').style.display = 'flex';
-        }
+        this.togglePause();
       });
     }
-
-    // In-game Pause on ESC key
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        if (this.state === 'PLAYING') {
-          this.state = 'PAUSED';
-          document.getElementById('pause-modal').style.display = 'flex';
-        } else if (this.state === 'PAUSED') {
-          this.state = 'PLAYING';
-          document.getElementById('pause-modal').style.display = 'none';
-        }
-      }
-    });
 
     const resumeBtn = document.getElementById('pause-resume-btn');
     if (resumeBtn) {
       resumeBtn.addEventListener('click', () => {
         this.state = 'PLAYING';
         document.getElementById('pause-modal').style.display = 'none';
+      });
+    }
+
+    // Keybinds Button on Main Menu
+    const menuKeybindsBtn = document.getElementById('menu-btn-keybinds');
+    if (menuKeybindsBtn) {
+      menuKeybindsBtn.addEventListener('click', () => {
+        this.openKeybindsModal();
+      });
+    }
+
+    // Keybinds Button in Pause Modal
+    const pauseKeybindsBtn = document.getElementById('pause-keybinds-btn');
+    if (pauseKeybindsBtn) {
+      pauseKeybindsBtn.addEventListener('click', () => {
+        this.openKeybindsModal();
+      });
+    }
+
+    // Close Keybinds Modal
+    const closeKeybindsBtn = document.getElementById('btn-close-keybinds');
+    if (closeKeybindsBtn) {
+      closeKeybindsBtn.addEventListener('click', () => {
+        this.closeKeybindsModal();
+      });
+    }
+
+    // Reset Keybinds Defaults
+    const resetKeybindsBtn = document.getElementById('btn-reset-keybinds');
+    if (resetKeybindsBtn) {
+      resetKeybindsBtn.addEventListener('click', () => {
+        if (confirm('모든 조작키를 기본값으로 초기화하시겠습니까?')) {
+          this.keybindManager.reset();
+          this.activeRebind = null;
+          this.renderKeybindsModal();
+          this.updateHUDKeybindBadges();
+        }
       });
     }
 
@@ -1280,9 +1510,197 @@ class BossGame {
   }
 
   initUI() {
+    this.dom = {
+      bossHpFill: document.getElementById('boss-hp-fill'),
+      bossHpVal: document.getElementById('boss-hp-val'),
+      playerHpFill: document.getElementById('player-hp-fill'),
+      playerHpText: document.getElementById('player-hp-text'),
+      playerStaminaFill: document.getElementById('player-stamina-fill'),
+      playerStaminaText: document.getElementById('player-stamina-text'),
+      cdParry: document.getElementById('cd-parry'),
+      cdUltimate: document.getElementById('cd-ultimate'),
+      slotUltimate: document.getElementById('slot-ultimate'),
+      touchBtnUlt: document.getElementById('touch-btn-ult'),
+      touchBtnParry: document.getElementById('touch-btn-parry'),
+      touchBtnDash: document.getElementById('touch-btn-dash')
+    };
     this.updateHUD();
     this.updateAutoAimUI();
+    this.updateHUDKeybindBadges();
     this.requestFrame();
+  }
+
+  togglePause() {
+    const pauseModal = document.getElementById('pause-modal');
+    const keybindsModal = document.getElementById('keybinds-modal');
+    if (keybindsModal && keybindsModal.style.display === 'flex') {
+      keybindsModal.style.display = 'none';
+      this.activeRebind = null;
+      return;
+    }
+    if (this.state === 'PLAYING') {
+      this.state = 'PAUSED';
+      if (pauseModal) pauseModal.style.display = 'flex';
+    } else if (this.state === 'PAUSED') {
+      this.state = 'PLAYING';
+      if (pauseModal) pauseModal.style.display = 'none';
+    }
+  }
+
+  isActionActive(action) {
+    const keys = this.keybindManager.getKeys(action);
+    for (const k of keys) {
+      if (k === 'mouseleft' && this.mouse.isDown) return true;
+      if (this.keys[k]) return true;
+      if (k === 'space' && (this.keys[' '] || this.keys['space'])) return true;
+      if (k === 'shift' && this.keys['shift']) return true;
+    }
+    return false;
+  }
+
+  openKeybindsModal() {
+    this.activeRebind = null;
+    this.renderKeybindsModal();
+    const modal = document.getElementById('keybinds-modal');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  closeKeybindsModal() {
+    this.activeRebind = null;
+    const modal = document.getElementById('keybinds-modal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  renderKeybindsModal() {
+    const listEl = document.getElementById('keybinds-list');
+    if (!listEl) return;
+
+    let html = '';
+    const actions = this.keybindManager.bindings;
+
+    for (const [actionKey, def] of Object.entries(actions)) {
+      const isListeningSlot0 = this.activeRebind && this.activeRebind.action === actionKey && this.activeRebind.slotIndex === 0;
+      const isListeningSlot1 = this.activeRebind && this.activeRebind.action === actionKey && this.activeRebind.slotIndex === 1;
+
+      const key0 = def.keys[0];
+      const key1 = def.keys[1];
+
+      const label0 = isListeningSlot0 ? '⏳ 키 입력 대기...' : (key0 ? this.keybindManager.formatKeyName(key0) : '비어있음');
+      const label1 = isListeningSlot1 ? '⏳ 키 입력 대기...' : (key1 ? this.keybindManager.formatKeyName(key1) : '+ 추가');
+
+      html += `
+        <div class="keybind-row">
+          <div class="keybind-info">
+            <span class="keybind-icon">${def.icon}</span>
+            <span class="keybind-name">${def.label}</span>
+          </div>
+          <div class="keybind-keys-group">
+            <button class="key-pill-btn ${isListeningSlot0 ? 'listening' : ''}" data-action="${actionKey}" data-slot="0" title="기본 키 변경">${label0}</button>
+            <button class="key-pill-btn ${isListeningSlot1 ? 'listening' : ''}" data-action="${actionKey}" data-slot="1" title="보조 키 변경">${label1}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    if (this.activeRebind) {
+      const activeDef = actions[this.activeRebind.action];
+      html = `
+        <div style="background: rgba(255, 215, 0, 0.12); border: 1px solid rgba(255, 215, 0, 0.4); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+          <div style="color: #ffd700; font-size: 13px; font-weight: 700;">
+            ⚡ [${activeDef ? activeDef.label : ''}] 새 키를 누르세요 (마우스 우클릭 가능 / 취소: ESC)
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button id="btn-bind-mouseleft" class="key-pill-btn" style="background: #1e293b; color: #38bdf8; font-size: 11px; padding: 3px 8px;">🖱️ L-CLICK 지정</button>
+            <button id="btn-cancel-rebind" class="key-pill-btn" style="background: #334155; color: #f87171; font-size: 11px; padding: 3px 8px;">취소</button>
+          </div>
+        </div>
+      ` + html;
+    }
+
+    listEl.innerHTML = html;
+
+    listEl.querySelectorAll('.key-pill-btn[data-action]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const action = btn.dataset.action;
+        const slot = parseInt(btn.dataset.slot, 10);
+        if (this.activeRebind && this.activeRebind.action === action && this.activeRebind.slotIndex === slot) {
+          this.activeRebind = null;
+        } else {
+          this.activeRebind = { action, slotIndex: slot };
+        }
+        this.renderKeybindsModal();
+      });
+    });
+
+    const bindMouseLeftBtn = document.getElementById('btn-bind-mouseleft');
+    if (bindMouseLeftBtn) {
+      bindMouseLeftBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.activeRebind) {
+          this.keybindManager.setKey(this.activeRebind.action, this.activeRebind.slotIndex, 'mouseleft');
+          this.activeRebind = null;
+          this.renderKeybindsModal();
+          this.updateHUDKeybindBadges();
+        }
+      });
+    }
+
+    const cancelRebindBtn = document.getElementById('btn-cancel-rebind');
+    if (cancelRebindBtn) {
+      cancelRebindBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.activeRebind = null;
+        this.renderKeybindsModal();
+      });
+    }
+  }
+
+  handleRebindKey(e) {
+    if (!this.activeRebind) return;
+
+    if (e.key === 'Escape' && this.activeRebind.action !== 'pause') {
+      this.activeRebind = null;
+      this.renderKeybindsModal();
+      return;
+    }
+
+    let keyStr = e.key.toLowerCase();
+    if (e.code === 'Space' || keyStr === ' ') keyStr = 'space';
+    else if (e.code === 'Escape' || keyStr === 'escape') keyStr = 'escape';
+    else if (keyStr === 'shift') keyStr = 'shift';
+    else if (e.code && e.code.toLowerCase().startsWith('arrow')) keyStr = e.code.toLowerCase();
+
+    if ((e.key === 'Backspace' || e.key === 'Delete') && this.activeRebind.slotIndex === 1) {
+      const keys = this.keybindManager.getKeys(this.activeRebind.action);
+      if (keys.length > 1) {
+        keys.splice(1, 1);
+        this.keybindManager.saveBindings();
+        this.activeRebind = null;
+        this.renderKeybindsModal();
+        this.updateHUDKeybindBadges();
+        return;
+      }
+    }
+
+    this.keybindManager.setKey(this.activeRebind.action, this.activeRebind.slotIndex, keyStr);
+    this.activeRebind = null;
+    this.renderKeybindsModal();
+    this.updateHUDKeybindBadges();
+  }
+
+  updateHUDKeybindBadges() {
+    const attackKey = document.querySelector('#slot-attack .skill-key');
+    if (attackKey) attackKey.innerText = this.keybindManager.formatActionKeys('attack');
+
+    const parryKey = document.querySelector('#slot-parry .skill-key');
+    if (parryKey) parryKey.innerText = this.keybindManager.formatActionKeys('parry');
+
+    const dashKey = document.querySelector('#slot-dash .skill-key');
+    if (dashKey) dashKey.innerText = this.keybindManager.formatActionKeys('dash');
+
+    const ultKey = document.querySelector('#slot-ultimate .skill-key');
+    if (ultKey) ultKey.innerText = this.keybindManager.formatActionKeys('ultimate');
   }
 
   startGame() {
@@ -1304,6 +1722,7 @@ class BossGame {
     this.state = 'PLAYING';
     this.phase = 1;
     this.battleStartTime = Date.now();
+    this.battlePlayFrames = 0;
     this.stats = { parries: 0 };
 
     // Apply difficulty
@@ -1544,10 +1963,10 @@ class BossGame {
 
       // Direction based on keys, virtual joystick, or current movement/facing
       let dx = 0, dy = 0;
-      if (this.keys['w'] || this.keys['arrowup']) dy -= 1;
-      if (this.keys['s'] || this.keys['arrowdown']) dy += 1;
-      if (this.keys['a'] || this.keys['arrowleft']) dx -= 1;
-      if (this.keys['d'] || this.keys['arrowright']) dx += 1;
+      if (this.isActionActive('moveUp')) dy -= 1;
+      if (this.isActionActive('moveDown')) dy += 1;
+      if (this.isActionActive('moveLeft')) dx -= 1;
+      if (this.isActionActive('moveRight')) dx += 1;
 
       // Incorporate Mobile/Tablet Virtual Joystick
       if (this.joystick && this.joystick.active && (this.joystick.dx !== 0 || this.joystick.dy !== 0)) {
@@ -3139,56 +3558,47 @@ class BossGame {
       }
     }, 1500);
 
-    // Stage 5 (2.0s): 4단 모션 완료 후 트리플 악셀 풀스크린 컷씬 레이어로 전환!
+    // Stage 5 (2.0s): 4단 모션 완료 후 컷신 없이 즉시 4페이즈 배틀로 돌입! (모션만 유지하고 컷신 삭제)
     setTimeout(() => {
       this.cutscenePrePhase = null;
-
-      this.showCutsceneStage('triple-accel-cutscene');
+      this.hideAllCutscenes();
 
       this.audio.playTripleAccelRoar();
-      this.triggerFlash(0.9);
-      this.screenShake = 35;
+      this.triggerFlash(1.0);
+      this.screenShake = 32;
+      this.createShockwave(this.boss.x, this.boss.y, '#d500f9', 550, 20);
+      this.createShockwave(this.boss.x, this.boss.y, '#00f0ff', 400, 15);
 
-      // Stage 6: Return to Arena as Phase 4
-      setTimeout(() => {
-        this.triggerFlash(1.0);
-        this.screenShake = 30;
-        this.createShockwave(this.boss.x, this.boss.y, '#d500f9', 550, 20);
-        this.createShockwave(this.boss.x, this.boss.y, '#00f0ff', 400, 15);
+      // Phase 4 activation
+      this.phase = 4;
+      this.boss.phase = 4;
+      this.boss.maxHp = this.difficulty === 'LEET' ? 2250 : 1500;
+      this.boss.hp = this.boss.maxHp; // Refill HP for the ultimate phase!
+      this.boss.isCutsceneLocked = false;
+      this.boss.isTeleporting = false;
+      this.boss.teleportState = 'IDLE';
+      this.boss.teleportTimer = 0;
+      this.boss.teleportDest = null;
+      this.boss.teleportOnLand = null;
+      this.boss.teleportAlpha = 1.0;
+      this.state = 'PLAYING';
 
-        this.hideAllCutscenes();
+      // Camera returns smoothly
+      this.targetCameraZoom = 1.0;
+      this.targetCameraFocusX = this.width / 2;
+      this.targetCameraFocusY = this.height / 2;
 
-        // Phase 4 activation
-        this.phase = 4;
-        this.boss.phase = 4;
-        this.boss.maxHp = this.difficulty === 'LEET' ? 2250 : 1500;
-        this.boss.hp = this.boss.maxHp; // Refill HP for the ultimate phase!
-        this.boss.isCutsceneLocked = false;
-        this.boss.isTeleporting = false;
-        this.boss.teleportState = 'IDLE';
-        this.boss.teleportTimer = 0;
-        this.boss.teleportDest = null;
-        this.boss.teleportOnLand = null;
-        this.boss.teleportAlpha = 1.0;
-        this.state = 'PLAYING';
+      // Update HUD for Triple Accel
+      document.getElementById('boss-name-text').innerText = '최강의 리트냥이 (트리플 악셀)';
+      const badge = document.getElementById('boss-badge');
+      badge.innerText = this.difficulty === 'LEET' ? 'PHASE 4: 트리플 악셀 (LEET)' : 'PHASE 4: 트리플 악셀 (불수능)';
+      badge.style.borderColor = '#d500f9';
+      badge.style.color = '#e040fb';
+      badge.style.textShadow = '0 0 14px #d500f9';
+      document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #00f0ff 0%, #ff5722 45%, #d500f9 100%)';
 
-        // Camera returns smoothly
-        this.targetCameraZoom = 1.0;
-        this.targetCameraFocusX = this.width / 2;
-        this.targetCameraFocusY = this.height / 2;
-
-        // Update HUD for Triple Accel
-        document.getElementById('boss-name-text').innerText = '최강의 리트냥이 (트리플 악셀)';
-        const badge = document.getElementById('boss-badge');
-        badge.innerText = this.difficulty === 'LEET' ? 'PHASE 4: 트리플 악셀 (LEET)' : 'PHASE 4: 트리플 악셀 (불수능)';
-        badge.style.borderColor = '#d500f9';
-        badge.style.color = '#e040fb';
-        badge.style.textShadow = '0 0 14px #d500f9';
-        document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #00f0ff 0%, #ff5722 45%, #d500f9 100%)';
-
-        this.audio.startBGM(4);
-        this.addPopupText(this.boss.x, this.boss.y - 80, "트리플 악셀 각성 완료!!", "#e040fb", 40);
-      }, 2800);
+      this.audio.startBGM(4);
+      this.addPopupText(this.boss.x, this.boss.y - 80, "트리플 악셀 각성 완료!!", "#e040fb", 40);
     }, 2000);
   }
 
@@ -3433,6 +3843,8 @@ class BossGame {
     }
     if (this.state !== 'PLAYING') return;
 
+    this.battlePlayFrames++;
+
     this.updatePlayer();
     this.updateBoss();
     this.updateProjectiles();
@@ -3447,10 +3859,10 @@ class BossGame {
 
     // Movement
     let dx = 0, dy = 0;
-    if (this.keys['w'] || this.keys['arrowup']) dy -= 1;
-    if (this.keys['s'] || this.keys['arrowdown']) dy += 1;
-    if (this.keys['a'] || this.keys['arrowleft']) dx -= 1;
-    if (this.keys['d'] || this.keys['arrowright']) dx += 1;
+    if (this.isActionActive('moveUp')) dy -= 1;
+    if (this.isActionActive('moveDown')) dy += 1;
+    if (this.isActionActive('moveLeft')) dx -= 1;
+    if (this.isActionActive('moveRight')) dx += 1;
 
     // Incorporate Mobile/Tablet Virtual Joystick
     if (this.joystick && this.joystick.active) {
@@ -3535,9 +3947,9 @@ class BossGame {
       p.ultimateGauge = Math.min(100, p.ultimateGauge + 0.025);
     }
 
-    // Auto-fire while Auto-Aim is on, or mouse held, or J pressed
+    // Auto-fire while Auto-Aim is on, or attack action active (mouse click or attack key held)
     const shouldFire = (this.autoAim && this.state === 'PLAYING' && !this.boss.isCutsceneLocked) ||
-                       this.mouse.isDown || this.keys['j'];
+                       this.isActionActive('attack');
     if (shouldFire && p.shootCooldown <= 0) {
       this.firePlayerPenBullet();
       p.shootCooldown = p.ultimateActive ? 6 : 8; // rebalanced firing rate
@@ -3882,7 +4294,10 @@ class BossGame {
   }
 
   updateParticles() {
-    // Particles
+    // Particles (cap to 100 for zero lag)
+    if (this.particles.length > 100) {
+      this.particles.splice(0, this.particles.length - 100);
+    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.x += p.vx;
@@ -3891,14 +4306,20 @@ class BossGame {
       if (p.life <= 0) this.particles.splice(i, 1);
     }
 
-    // Afterimages
+    // Afterimages (cap to 25)
+    if (this.afterimages.length > 25) {
+      this.afterimages.splice(0, this.afterimages.length - 25);
+    }
     for (let i = this.afterimages.length - 1; i >= 0; i--) {
       const a = this.afterimages[i];
       a.alpha -= 0.05;
       if (a.alpha <= 0) this.afterimages.splice(i, 1);
     }
 
-    // Shockwaves
+    // Shockwaves (cap to 15)
+    if (this.shockwaves.length > 15) {
+      this.shockwaves.splice(0, this.shockwaves.length - 15);
+    }
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
       const s = this.shockwaves[i];
       s.radius += s.speed;
@@ -3906,7 +4327,10 @@ class BossGame {
       if (s.alpha <= 0) this.shockwaves.splice(i, 1);
     }
 
-    // Text Popups
+    // Text Popups (cap to 25)
+    if (this.textPopups.length > 25) {
+      this.textPopups.splice(0, this.textPopups.length - 25);
+    }
     for (let i = this.textPopups.length - 1; i >= 0; i--) {
       const tp = this.textPopups[i];
       tp.y -= 1.2;
@@ -3920,68 +4344,84 @@ class BossGame {
   }
 
   updateHUD() {
+    if (!this.dom || !this.dom.bossHpFill) {
+      this.dom = {
+        bossHpFill: document.getElementById('boss-hp-fill'),
+        bossHpVal: document.getElementById('boss-hp-val'),
+        playerHpFill: document.getElementById('player-hp-fill'),
+        playerHpText: document.getElementById('player-hp-text'),
+        playerStaminaFill: document.getElementById('player-stamina-fill'),
+        playerStaminaText: document.getElementById('player-stamina-text'),
+        cdParry: document.getElementById('cd-parry'),
+        cdUltimate: document.getElementById('cd-ultimate'),
+        slotUltimate: document.getElementById('slot-ultimate'),
+        touchBtnUlt: document.getElementById('touch-btn-ult'),
+        touchParryBtn: document.getElementById('touch-btn-parry')
+      };
+    }
+    const d = this.dom;
+
     // Boss HP Bar
     const bossHpPct = Math.max(0, Math.min(100, (this.boss.hp / this.boss.maxHp) * 100));
-    document.getElementById('boss-hp-fill').style.width = `${bossHpPct}%`;
-    document.getElementById('boss-hp-val').innerText = `${Math.ceil(bossHpPct)}%`;
+    if (d.bossHpFill) d.bossHpFill.style.width = `${bossHpPct}%`;
+    if (d.bossHpVal) d.bossHpVal.innerText = `${Math.ceil(bossHpPct)}%`;
 
     // Player HP & Stamina
     const playerHpPct = Math.max(0, Math.min(100, (this.player.hp / this.player.maxHp) * 100));
-    document.getElementById('player-hp-fill').style.width = `${playerHpPct}%`;
-    document.getElementById('player-hp-text').innerText = `${Math.ceil(this.player.hp)} / ${this.player.maxHp}`;
+    if (d.playerHpFill) d.playerHpFill.style.width = `${playerHpPct}%`;
+    if (d.playerHpText) d.playerHpText.innerText = `${Math.ceil(this.player.hp)} / ${this.player.maxHp}`;
 
     const staminaPct = Math.max(0, Math.min(100, (this.player.stamina / this.player.maxStamina) * 100));
-    document.getElementById('player-stamina-fill').style.width = `${staminaPct}%`;
-    document.getElementById('player-stamina-text').innerText = `${Math.ceil(staminaPct)}%`;
+    if (d.playerStaminaFill) d.playerStaminaFill.style.width = `${staminaPct}%`;
+    if (d.playerStaminaText) d.playerStaminaText.innerText = `${Math.ceil(staminaPct)}%`;
 
     // Skill Cooldown Overlays
-    const parryCd = document.getElementById('cd-parry');
-    if (this.player.parryCooldown > 0) {
-      parryCd.style.height = `${(this.player.parryCooldown / 150) * 100}%`;
-      parryCd.innerText = (this.player.parryCooldown / 60).toFixed(1);
-    } else {
-      parryCd.style.height = '0%';
-      parryCd.innerText = '';
-    }
-
-    const ultCd = document.getElementById('cd-ultimate');
-    const ultSlot = document.getElementById('slot-ultimate');
-    if (this.player.ultimateActive) {
-      ultCd.style.height = '100%';
-      ultCd.style.background = 'rgba(255, 215, 0, 0.45)';
-      ultCd.innerText = `${(this.player.ultimateTimer / 60).toFixed(1)}s`;
-      ultSlot.classList.add('ready');
-    } else if (this.player.ultimateCooldown > 0) {
-      ultCd.style.height = `${(this.player.ultimateCooldown / 180) * 100}%`;
-      ultCd.style.background = 'rgba(0, 0, 0, 0.8)';
-      ultCd.innerText = `${(this.player.ultimateCooldown / 60).toFixed(1)}s`;
-      ultSlot.classList.remove('ready');
-    } else if (this.player.ultimateGauge >= 100) {
-      ultCd.style.height = '0%';
-      ultCd.innerText = 'READY';
-      ultSlot.classList.add('ready');
-    } else {
-      ultCd.style.height = `${100 - this.player.ultimateGauge}%`;
-      ultCd.style.background = 'rgba(0, 0, 0, 0.75)';
-      ultCd.innerText = `${Math.floor(this.player.ultimateGauge)}%`;
-      ultSlot.classList.remove('ready');
-    }
-
-    // Update Mobile Touch Buttons
-    const touchUltBtn = document.getElementById('touch-btn-ult');
-    if (touchUltBtn) {
-      if ((this.player.ultimateActive || this.player.ultimateGauge >= 100) && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
-        touchUltBtn.disabled = false;
-        touchUltBtn.classList.add('ready');
+    if (d.cdParry) {
+      if (this.player.parryCooldown > 0) {
+        d.cdParry.style.height = `${(this.player.parryCooldown / 150) * 100}%`;
+        d.cdParry.innerText = (this.player.parryCooldown / 60).toFixed(1);
       } else {
-        touchUltBtn.disabled = true;
-        touchUltBtn.classList.remove('ready');
+        d.cdParry.style.height = '0%';
+        d.cdParry.innerText = '';
       }
     }
 
-    const touchParryBtn = document.getElementById('touch-btn-parry');
-    if (touchParryBtn) {
-      touchParryBtn.style.opacity = this.player.parryCooldown > 0 ? '0.5' : '1.0';
+    if (d.cdUltimate && d.slotUltimate) {
+      if (this.player.ultimateActive) {
+        d.cdUltimate.style.height = '100%';
+        d.cdUltimate.style.background = 'rgba(255, 215, 0, 0.45)';
+        d.cdUltimate.innerText = `${(this.player.ultimateTimer / 60).toFixed(1)}s`;
+        d.slotUltimate.classList.add('ready');
+      } else if (this.player.ultimateCooldown > 0) {
+        d.cdUltimate.style.height = `${(this.player.ultimateCooldown / 180) * 100}%`;
+        d.cdUltimate.style.background = 'rgba(0, 0, 0, 0.8)';
+        d.cdUltimate.innerText = `${(this.player.ultimateCooldown / 60).toFixed(1)}s`;
+        d.slotUltimate.classList.remove('ready');
+      } else if (this.player.ultimateGauge >= 100) {
+        d.cdUltimate.style.height = '0%';
+        d.cdUltimate.innerText = 'READY';
+        d.slotUltimate.classList.add('ready');
+      } else {
+        d.cdUltimate.style.height = `${100 - this.player.ultimateGauge}%`;
+        d.cdUltimate.style.background = 'rgba(0, 0, 0, 0.75)';
+        d.cdUltimate.innerText = `${Math.floor(this.player.ultimateGauge)}%`;
+        d.slotUltimate.classList.remove('ready');
+      }
+    }
+
+    // Update Mobile Touch Buttons
+    if (d.touchBtnUlt) {
+      if ((this.player.ultimateActive || this.player.ultimateGauge >= 100) && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
+        d.touchBtnUlt.disabled = false;
+        d.touchBtnUlt.classList.add('ready');
+      } else {
+        d.touchBtnUlt.disabled = true;
+        d.touchBtnUlt.classList.remove('ready');
+      }
+    }
+
+    if (d.touchParryBtn) {
+      d.touchParryBtn.style.opacity = this.player.parryCooldown > 0 ? '0.5' : '1.0';
     }
   }
 
@@ -3989,7 +4429,10 @@ class BossGame {
     this.state = 'VICTORY';
     this.audio.stopBGM();
 
-    const elapsedSecs = (Date.now() - this.battleStartTime) / 1000;
+    // 렉/프레임 저하로 인한 불이익 방지: 실제 게임 플레이 틱(60fps 기준)과 경과 시간 중 공정한 시간 채택
+    const wallSecs = (Date.now() - this.battleStartTime) / 1000;
+    const tickSecs = this.battlePlayFrames > 0 ? (this.battlePlayFrames / 60) : wallSecs;
+    const elapsedSecs = Math.min(wallSecs, tickSecs);
     this.lastVictoryTimeSecs = elapsedSecs;
     this.isVictoryRegistered = false;
 
@@ -4030,7 +4473,8 @@ class BossGame {
     this.state = 'GAMEOVER';
     this.audio.stopBGM();
 
-    const elapsedSecs = (Date.now() - this.battleStartTime) / 1000;
+    const wallSecs = (Date.now() - this.battleStartTime) / 1000;
+    const elapsedSecs = this.battlePlayFrames > 0 ? Math.min(wallSecs, this.battlePlayFrames / 60) : wallSecs;
     const phaseNames = { 1: "PHASE 1 (통상 폼)", 2: "PHASE 2 (브레인 악셀)", 3: "PHASE 3 (하트 악셀)", 4: "PHASE 4 (트리플 악셀)" };
     const bossHpPct = Math.max(0, Math.min(100, (this.boss.hp / this.boss.maxHp) * 100));
 
@@ -4863,7 +5307,7 @@ class BossGame {
       this.ctx.restore();
     }
 
-    // Boss Bullets
+    // Boss Bullets (Optimized for maximum FPS & zero lag)
     for (const b of this.bossBullets) {
       this.ctx.save();
       this.ctx.translate(b.x, b.y);
@@ -4873,8 +5317,6 @@ class BossGame {
         this.ctx.font = 'bold 12px "Noto Sans KR"';
         const txtWidth = this.ctx.measureText(b.label).width;
         this.ctx.fillStyle = b.color || '#fff';
-        this.ctx.shadowColor = 'rgba(0,0,0,0.5)';
-        this.ctx.shadowBlur = 6;
         this.ctx.fillRect(-txtWidth / 2 - 8, -12, txtWidth + 16, 24);
 
         this.ctx.strokeStyle = '#333';
@@ -4889,11 +5331,13 @@ class BossGame {
       } else if (b.type === 'choice') {
         // 5-Choice Circular Bullet ① ② ③ ④ ⑤
         this.ctx.fillStyle = b.color;
-        this.ctx.shadowColor = b.glow || b.color;
-        this.ctx.shadowBlur = 12;
         this.ctx.beginPath();
         this.ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
         this.ctx.fill();
+
+        this.ctx.strokeStyle = '#fff';
+        this.ctx.lineWidth = 1.2;
+        this.ctx.stroke();
 
         this.ctx.fillStyle = '#fff';
         this.ctx.font = 'bold 14px "Noto Sans KR"';
@@ -4906,8 +5350,6 @@ class BossGame {
         this.ctx.font = 'bold 13px "Noto Sans KR"';
         const txtWidth = this.ctx.measureText(b.label).width;
         this.ctx.fillStyle = '#1e293b';
-        this.ctx.shadowColor = '#ffd700';
-        this.ctx.shadowBlur = 14;
         this.ctx.fillRect(-txtWidth / 2 - 10, -15, txtWidth + 20, 30);
 
         this.ctx.strokeStyle = '#ffd700';
@@ -4924,8 +5366,6 @@ class BossGame {
         this.ctx.font = 'bold 12px "Noto Sans KR"';
         const txtWidth = this.ctx.measureText(b.label).width;
         this.ctx.fillStyle = '#e65100';
-        this.ctx.shadowColor = '#ffab00';
-        this.ctx.shadowBlur = 12;
         this.ctx.fillRect(-txtWidth / 2 - 6, -12, txtWidth + 12, 24);
 
         this.ctx.strokeStyle = '#fff';
@@ -4940,11 +5380,13 @@ class BossGame {
       } else if (b.type === 'catpaw' || b.type === 'catclaw') {
         // Golden Cat Paw / Claw Bullet
         this.ctx.fillStyle = b.color;
-        this.ctx.shadowColor = b.glow || '#ffd700';
-        this.ctx.shadowBlur = 16;
         this.ctx.beginPath();
         this.ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
         this.ctx.fill();
+
+        this.ctx.strokeStyle = '#ffd700';
+        this.ctx.lineWidth = 1.5;
+        this.ctx.stroke();
 
         this.ctx.fillStyle = b.color === '#ffffff' ? '#b8860b' : '#1a1a1a';
         this.ctx.font = 'bold 13px "Noto Sans KR"';
@@ -4955,11 +5397,15 @@ class BossGame {
       } else {
         // Standard Energy Bullet / Laser / Proposition
         this.ctx.fillStyle = b.color;
-        this.ctx.shadowColor = b.glow || b.color;
-        this.ctx.shadowBlur = 14;
         this.ctx.beginPath();
         this.ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
         this.ctx.fill();
+
+        if (b.glow) {
+          this.ctx.strokeStyle = b.glow;
+          this.ctx.lineWidth = 1.2;
+          this.ctx.stroke();
+        }
 
         if (b.label) {
           this.ctx.fillStyle = '#fff';
@@ -4975,42 +5421,43 @@ class BossGame {
   }
 
   renderParticles() {
+    if (this.particles.length === 0) return;
+    this.ctx.save();
     for (const p of this.particles) {
-      this.ctx.save();
       this.ctx.fillStyle = p.color;
       this.ctx.globalAlpha = p.life / p.maxLife;
       this.ctx.beginPath();
       this.ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       this.ctx.fill();
-      this.ctx.restore();
     }
+    this.ctx.restore();
   }
 
   renderAfterimages() {
+    if (this.afterimages.length === 0) return;
+    this.ctx.save();
     for (const a of this.afterimages) {
-      this.ctx.save();
       this.ctx.globalAlpha = a.alpha;
       this.ctx.fillStyle = a.color;
       this.ctx.beginPath();
       this.ctx.arc(a.x, a.y, a.radius, 0, Math.PI * 2);
       this.ctx.fill();
-      this.ctx.restore();
     }
+    this.ctx.restore();
   }
 
   renderShockwaves() {
+    if (this.shockwaves.length === 0) return;
+    this.ctx.save();
+    this.ctx.lineWidth = 2.5;
     for (const s of this.shockwaves) {
-      this.ctx.save();
       this.ctx.strokeStyle = s.color;
-      this.ctx.lineWidth = 3;
       this.ctx.globalAlpha = s.alpha;
-      this.ctx.shadowColor = s.color;
-      this.ctx.shadowBlur = 15;
       this.ctx.beginPath();
       this.ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
       this.ctx.stroke();
-      this.ctx.restore();
     }
+    this.ctx.restore();
   }
 
   renderPopupTexts() {
