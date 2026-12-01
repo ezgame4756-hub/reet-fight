@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 리트냥이 보스전 : 브레인 악셀 & 하트 악셀
  * Full Boss Fight Game Engine
  */
@@ -218,6 +218,60 @@ class SoundEngine {
     osc.start(t);
     osc.stop(t + duration);
     return osc;
+  }
+
+  playShatter() {
+    if (this.isMuted || !this.ensureContext()) return;
+    const t = this.ctx.currentTime;
+
+    // 0. Heavy bass impact thud
+    const sub = this.ctx.createOscillator();
+    const subGain = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(130, t);
+    sub.frequency.exponentialRampToValueAtTime(34, t + 0.35);
+    subGain.gain.setValueAtTime(0.85, t);
+    subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+    sub.connect(subGain);
+    subGain.connect(this.masterGain);
+    sub.start(t);
+    sub.stop(t + 0.37);
+
+    // 1. Sharp glass/barrier shatter noise burst
+    const bufSize = Math.floor(this.ctx.sampleRate * 0.55);
+    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.28));
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(1350, t);
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.9, t);
+    nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+    noise.connect(hp);
+    hp.connect(nGain);
+    nGain.connect(this.masterGain);
+    noise.start(t);
+
+    // 2. Cascading crystal/glass shard pings
+    [3400, 2600, 1950, 3900, 1500, 2950].forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      const st = t + idx * 0.04;
+      osc.frequency.setValueAtTime(freq, st);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.25, st + 0.24);
+      g.gain.setValueAtTime(0.42, st);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.24);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(st);
+      osc.stop(st + 0.25);
+    });
   }
 
   playStaggerCrash() {
@@ -547,6 +601,7 @@ class RankingManager {
     const now = Date.now();
     const diffDbMap = {
       LEET: 'LEET',
+      LEET_PLUS: 'LEET?',
       CHEAT: '부정시험',
       HARD: '불수능',
       NORMAL: '보통'
@@ -616,7 +671,7 @@ class RankingManager {
     const now = new Date();
     const dateStr = `${now.getFullYear()}.${(now.getMonth()+1).toString().padStart(2,'0')}.${now.getDate().toString().padStart(2,'0')}`;
     const cleanName = (name || '열혈수험생').trim().slice(0, 10);
-    const diffStr = diff === 'CHEAT' ? '부정시험' : (diff === 'LEET' ? 'LEET' : (diff === 'HARD' ? '불수능' : '보통'));
+    const diffStr = diff === 'LEET_PLUS' ? 'LEET?' : (diff === 'CHEAT' ? '부정시험' : (diff === 'LEET' ? 'LEET' : (diff === 'HARD' ? '불수능' : '보통')));
     const parryCount = parries || 0;
 
     const newTimeSecs = parseFloat(timeSecs.toFixed(2));
@@ -1018,6 +1073,41 @@ class BossGame {
     this.imgGolden4 = new Image();
     this.imgGolden4.src = 'assets/boss_golden_4.png';
 
+    // Phase 6: Perfect Reading & Punch Shatter Sprites
+    this.imgPerfect = [];
+    for (let i = 1; i <= 4; i++) {
+      const img = new Image();
+      img.src = `assets/boss_perfect_${i}.png`;
+      this.imgPerfect.push(img);
+    }
+    this.imgPunch = [];
+    for (let i = 1; i <= 10; i++) {
+      const img = new Image();
+      img.src = `assets/boss_punch_${i}.png`;
+      this.imgPunch.push(img);
+    }
+    this.imgKick = [];
+    for (let i = 1; i <= 5; i++) {
+      const img = new Image();
+      img.src = `assets/boss_kick_${i}.png`;
+      this.imgKick.push(img);
+    }
+    this.perfectFocus = {
+      active: false,
+      timer: 0,
+      cooldown: 540,
+      kicking: false,
+      kickFrame: 0,
+      kickTimer: 0
+    };
+    this.perfectLightnings = [];
+    this.ultimateDisabled = false;
+    this.perfectPunchActive = false;
+    this.perfectLightnings = [];
+    this.perfectPunchFrame = 0;
+    this.devGodMode = false;
+    this.usedDevModeInRun = false;
+
     // Game States: 'MENU', 'PLAYING', 'PAUSED', 'CUTSCENE', 'GAMEOVER', 'VICTORY'
     this.state = 'MENU';
     this.phase = 1; // 1: 통상, 2: 브레인 악셀 (50% HP), 3: 하트 악셀 (부활)
@@ -1191,6 +1281,34 @@ class BossGame {
     this.initUI();
   }
 
+  toggleDevGodMode() {
+    this.devGodMode = !this.devGodMode;
+    if (this.devGodMode && this.state === 'PLAYING') {
+      this.usedDevModeInRun = true;
+    }
+    this.addPopupText(
+      this.width / 2,
+      this.height * 0.38,
+      this.devGodMode
+        ? '🛠️ 제작자 무적 모드 ON (보스 HP% 3연타 또는 Ctrl+Shift+K: 페이즈 스킵)'
+        : '🛠️ 제작자 무적 모드 OFF',
+      this.devGodMode ? '#00e676' : '#ff5252',
+      19
+    );
+  }
+
+  devSkipPhase() {
+    if (!this.devGodMode || this.state !== 'PLAYING' || this.boss.isCutsceneLocked) return;
+    const b = this.boss;
+    const halfHp = Math.floor(b.maxHp * 0.5);
+    if ((this.phase === 1 || this.phase === 3 || this.phase === 4) && b.hp > halfHp) {
+      b.hp = Math.max(1, halfHp - 1);
+    } else {
+      b.hp = 1;
+    }
+    this.addPopupText(b.x, b.y - 50, '⚡ [DEV] 페이즈 스킵!', '#00e676', 20);
+  }
+
   updateCanvasSize() {
     const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
     const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
@@ -1332,6 +1450,15 @@ class BossGame {
       if (this.keybindManager.matchesEvent('pause', e)) {
         this.togglePause();
       }
+      // Secret Creator Mode (disabled for production deploy):
+      // if (e.ctrlKey && e.shiftKey && e.code === 'KeyG') {
+      //   e.preventDefault();
+      //   this.toggleDevGodMode();
+      // }
+      // if (e.ctrlKey && e.shiftKey && e.code === 'KeyK') {
+      //   e.preventDefault();
+      //   this.devSkipPhase();
+      // }
     });
 
     window.addEventListener('keyup', (e) => {
@@ -1402,10 +1529,48 @@ class BossGame {
       });
     }
 
-    // Difficulty Toggle Button (NORMAL -> HARD -> LEET -> NORMAL)
+    // Difficulty Toggle Button (NORMAL -> HARD -> LEET -> CHEAT -> NORMAL, hold LEET 0.9s -> LEET_PLUS)
     const diffBtn = document.getElementById('menu-btn-diff');
     if (diffBtn) {
+      let diffHoldTimer = null;
+      let diffLongPressTriggered = false;
+
+      const cancelDiffHold = () => {
+        if (diffHoldTimer) {
+          clearTimeout(diffHoldTimer);
+          diffHoldTimer = null;
+        }
+      };
+
+      const startDiffHold = () => {
+        cancelDiffHold();
+        diffLongPressTriggered = false;
+        if (this.difficulty === 'LEET') {
+          diffHoldTimer = setTimeout(() => {
+            diffHoldTimer = null;
+            diffLongPressTriggered = true;
+            this.difficulty = 'LEET_PLUS';
+            document.getElementById('diff-text').innerText = '난이도: LEET 시험? (HIDDEN)';
+            document.getElementById('diff-text').style.color = '#ff4081';
+            this.audio.init();
+            this.audio.playTensionRiser();
+            this.triggerFlash(0.45);
+            this.addPopupText(this.width / 2, this.height * 0.4, "👁️‍🗨️ 히든 난이도 해금: LEET 시험? (초월 강화판!)", "#ff4081", 23);
+          }, 900);
+        }
+      };
+
+      diffBtn.addEventListener('pointerdown', startDiffHold);
+      diffBtn.addEventListener('pointerup', cancelDiffHold);
+      diffBtn.addEventListener('pointerleave', cancelDiffHold);
+      diffBtn.addEventListener('pointercancel', cancelDiffHold);
+      diffBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+
       diffBtn.addEventListener('click', () => {
+        if (diffLongPressTriggered) {
+          diffLongPressTriggered = false;
+          return;
+        }
         if (this.difficulty === 'NORMAL') {
           this.difficulty = 'HARD';
           document.getElementById('diff-text').innerText = '난이도: 불수능 (HARD)';
@@ -1416,7 +1581,7 @@ class BossGame {
           document.getElementById('diff-text').innerText = '난이도: LEET 시험 (LEET)';
           document.getElementById('diff-text').style.color = '#ffd700';
           this.addPopupText(this.width / 2, this.height * 0.4, "⚡👑 LEET 시험 모드 활성화! 보스 HP +50% & 5페이즈 브레인 풀악셀!", "#ffd700", 22);
-        } else if (this.difficulty === 'LEET') {
+        } else if (this.difficulty === 'LEET' || this.difficulty === 'LEET_PLUS') {
           this.difficulty = 'CHEAT';
           document.getElementById('diff-text').innerText = '난이도: 부정 시험 (CHEAT)';
           document.getElementById('diff-text').style.color = '#ff1744';
@@ -1523,6 +1688,24 @@ class BossGame {
         });
       }
     });
+
+    // Secret Creator Mode Tap Trigger for Phase Skip (only when Ctrl+Shift+G is active)
+
+    const bossHpVal = document.getElementById('boss-hp-val');
+    if (bossHpVal) {
+      let bossHpTaps = 0;
+      let bossHpTapTimer = null;
+      bossHpVal.addEventListener('click', () => {
+        if (!this.devGodMode) return;
+        bossHpTaps++;
+        clearTimeout(bossHpTapTimer);
+        bossHpTapTimer = setTimeout(() => { bossHpTaps = 0; }, 1400);
+        if (bossHpTaps >= 3) {
+          bossHpTaps = 0;
+          this.devSkipPhase();
+        }
+      });
+    }
 
     // Leaderboard (명예의 전당 랭킹) Button on Main Menu
     const rankingBtn = document.getElementById('menu-btn-ranking');
@@ -2047,6 +2230,7 @@ class BossGame {
     this.phase = 1;
     this.battleStartTime = Date.now();
     this.battlePlayFrames = 0;
+    this.usedDevModeInRun = this.devGodMode;
     this.stats = { parries: 0 };
 
     // Reset CHEAT mode gimmick state
@@ -2116,7 +2300,7 @@ class BossGame {
     if (riskContainer) riskContainer.style.display = this.difficulty === 'CHEAT' ? 'flex' : 'none';
 
     // Apply difficulty
-    this.boss.maxHp = this.difficulty === 'LEET' ? 1800 : (this.difficulty === 'HARD' ? 1200 : (this.difficulty === 'CHEAT' ? 15000 : 1000));
+    this.boss.maxHp = this.difficulty === 'LEET_PLUS' ? 2400 : (this.difficulty === 'LEET' ? 1800 : (this.difficulty === 'HARD' ? 1200 : (this.difficulty === 'CHEAT' ? 15000 : 1000)));
     this.boss.hp = this.boss.maxHp;
 
     this.player.hp = this.player.maxHp;
@@ -2125,6 +2309,21 @@ class BossGame {
     this.player.ultimateActive = false;
     this.player.ultimateTimer = 0;
     this.player.ultimateCooldown = 0;
+    this.ultimateDisabled = false;
+    this.perfectPunchActive = false;
+    this.perfectLightnings = [];
+    this.perfectPunchFrame = 0;
+    this.perfectFocus = { active: false, timer: 0, cooldown: 540, kicking: false, kickFrame: 0, kickTimer: 0 };
+    this.perfectLightnings = [];
+    this.player.knockbackVx = 0;
+    this.player.knockbackVy = 0;
+    this.player.knockbackWallHit = false;
+    const slotUlt = document.getElementById('slot-ultimate');
+    if (slotUlt) slotUlt.classList.remove('shattered');
+    const touchUlt = document.getElementById('touch-btn-ult');
+    if (touchUlt) touchUlt.classList.remove('shattered');
+    const fbEl = document.getElementById('perfect-flashback-cutscene');
+    if (fbEl) fbEl.style.display = 'none';
     this.player.x = this.width / 2;
     this.player.y = this.height * 0.78;
 
@@ -2166,10 +2365,11 @@ class BossGame {
 
     // Reset HUD
     const isCheat = this.difficulty === 'CHEAT';
-    document.getElementById('boss-name-text').innerText = isCheat ? '리트냥이 (부정 시험)' : (isHard ? '리트냥이 (불수능 모드)' : '리트냥이 (LEET 만점자)');
-    document.getElementById('boss-badge').innerText = isCheat ? '부정 시험: PHASE 1 (통상)' : 'PHASE 1: 통상 모드';
-    document.getElementById('boss-badge').style.borderColor = isCheat ? '#ff1744' : 'rgba(255, 255, 255, 0.3)';
-    document.getElementById('boss-badge').style.color = isCheat ? '#ff1744' : '#fff';
+    const isLeetPlus = this.difficulty === 'LEET_PLUS';
+    document.getElementById('boss-name-text').innerText = isLeetPlus ? '리트냥이 (LEET? · 초월 시험)' : (isCheat ? '리트냥이 (부정 시험)' : (isHard ? '리트냥이 (불수능 모드)' : '리트냥이 (LEET 만점자)'));
+    document.getElementById('boss-badge').innerText = isLeetPlus ? 'PHASE 1: LEET? 통상' : (isCheat ? '부정 시험: PHASE 1 (통상)' : 'PHASE 1: 통상 모드');
+    document.getElementById('boss-badge').style.borderColor = isLeetPlus ? '#ff4081' : (isCheat ? '#ff1744' : 'rgba(255, 255, 255, 0.3)');
+    document.getElementById('boss-badge').style.color = isLeetPlus ? '#ff4081' : (isCheat ? '#ff1744' : '#fff');
     document.getElementById('boss-badge').style.textShadow = 'none';
     document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #9c27b0, #e91e63, #ff5722)';
 
@@ -2204,6 +2404,15 @@ class BossGame {
     document.getElementById('brain-accel-cutscene').style.display = 'none';
     document.getElementById('heart-accel-cutscene').style.display = 'none';
     document.getElementById('triple-accel-cutscene').style.display = 'none';
+    const fbEl = document.getElementById('perfect-flashback-cutscene');
+    if (fbEl) fbEl.style.display = 'none';
+    this.ultimateDisabled = false;
+    this.perfectPunchActive = false;
+    this.perfectLightnings = [];
+    const slotUlt = document.getElementById('slot-ultimate');
+    if (slotUlt) slotUlt.classList.remove('shattered');
+    const touchUlt = document.getElementById('touch-btn-ult');
+    if (touchUlt) touchUlt.classList.remove('shattered');
     document.getElementById('main-menu').style.display = 'flex';
   }
 
@@ -2275,7 +2484,7 @@ class BossGame {
       else if (rank === 2) medalHtml = `<span class="medal-2">🥈 2위</span>`;
       else if (rank === 3) medalHtml = `<span class="medal-3">🥉 3위</span>`;
 
-      const diffClass = entry.diff === '부정시험' ? 'rank-diff-cheat' : (entry.diff === 'LEET' ? 'rank-diff-leet' : (entry.diff === '불수능' ? 'rank-diff-hard' : 'rank-diff-normal'));
+      const diffClass = entry.diff === 'LEET?' ? 'rank-diff-leet-plus' : (entry.diff === '부정시험' ? 'rank-diff-cheat' : (entry.diff === 'LEET' ? 'rank-diff-leet' : (entry.diff === '불수능' ? 'rank-diff-hard' : 'rank-diff-normal')));
       const isHighlighted = highlightId && entry.id === highlightId;
       const highlightClass = isHighlighted ? 'row-highlight' : '';
 
@@ -2294,6 +2503,14 @@ class BossGame {
 
   async submitRankingScore() {
     if (this.isVictoryRegistered) return;
+    if (this.usedDevModeInRun || this.devGodMode) {
+      const regMsg = document.getElementById('ranking-reg-msg');
+      if (regMsg) {
+        regMsg.innerText = '🛠️ 제작자 무적 모드를 사용한 기록은 랭킹에 등록되지 않습니다.';
+        regMsg.style.color = '#ffab00';
+      }
+      return;
+    }
 
     const nickInput = document.getElementById('ranking-nickname-input');
     const nickname = (nickInput && nickInput.value.trim()) ? nickInput.value.trim() : '열혈수험생';
@@ -2398,6 +2615,46 @@ class BossGame {
       this.addPopupText(this.player.x, this.player.y - 30, "🚫 일제 점검 중! 패링 불가!", "#ff1744", 20);
       return;
     }
+    if (this.phase === 6 && this.perfectFocus && this.perfectFocus.active && !this.perfectFocus.kicking) {
+      // Focus Counter! Boss teleports to player, shatters parry, and back-kicks them to nearest wall!
+      const p = this.player;
+      const b = this.boss;
+      p.isParrying = false;
+      p.parryTimer = 0;
+      p.parryCooldown = 180;
+
+      // Nearest wall vector
+      const dLeft = p.x - (p.radius + 10);
+      const dRight = (this.width - p.radius - 10) - p.x;
+      const dTop = p.y - (p.radius + 60);
+      const dBottom = (this.height - p.radius - 80) - p.y;
+      const minD = Math.min(dLeft, dRight, dTop, dBottom);
+      let kx = 0, ky = 0;
+      if (minD === dLeft) kx = -1;
+      else if (minD === dRight) kx = 1;
+      else if (minD === dTop) ky = -1;
+      else ky = 1;
+
+      b.x = Math.max(60, Math.min(this.width - 60, p.x - kx * 58));
+      b.y = Math.max(80, Math.min(this.height - 80, p.y - ky * 42));
+      b.hoverHeight = 0;
+
+      this.perfectFocus.kicking = true;
+      this.perfectFocus.kickFrame = 1;
+      this.perfectFocus.kickTimer = 0;
+      this.perfectFocus.kickDir = kx < 0 ? -1 : 1;
+
+      p.knockbackVx = kx * 28;
+      p.knockbackVy = ky * 28;
+      p.knockbackWallHit = false;
+
+      this.audio.playShatter();
+      this.screenShake = 42;
+      this.triggerFlash(0.6);
+      this.createShockwave(p.x, p.y, '#ff1744', 220, 12);
+      this.addPopupText(p.x, p.y - 45, '💥 패링 파괴! 뒤돌려차기!!', '#ff1744', 28);
+      return;
+    }
     if (this.player.parryCooldown <= 0) {
       this.player.isParrying = true;
       this.player.parryTimer = 35; // 0.6 seconds active parry window
@@ -2410,6 +2667,10 @@ class BossGame {
   }
 
   performUltimate() {
+    if (this.ultimateDisabled) {
+      this.addPopupText(this.player.x, this.player.y - 30, "💥 궁극기 UI가 파괴되어 사용 불가!", "#ff5252", 18);
+      return;
+    }
     // Rebalanced: Requires 100% Awakening Gauge and cooldown cleared
     if (this.player.ultimateGauge >= 100 && !this.player.ultimateActive && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
       this.player.ultimateGauge = 0;
@@ -3061,6 +3322,159 @@ class BossGame {
           this.screenShake = 14;
         }
       );
+    }
+  }
+
+  bossAttackPhase6() {
+    // FINAL PHASE 6: PERFECT READING (절대지성 각성 · 궁극기 파괴 상태)
+    const cycle = Math.floor(this.time / 50) % 4;
+    const subTick = this.time % 50;
+    const b = this.boss;
+    const p = this.player;
+
+    if (this.bossBullets.length >= 165) return;
+
+    // Periodic White-Silver Perfect Reading Pulse (every 90f)
+    if (this.time % 90 === 0) {
+      this.audio.playHeartBeat();
+      this.screenShake = 12;
+      this.createShockwave(b.x, b.y, '#ffffff', 420, 8);
+      this.addPopupText(b.x, b.y - 80, '📖 퍼팩트 리딩: 완전 독해!', '#ffffff', 26);
+
+      const count = 18;
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + this.time * 0.02;
+        this.bossBullets.push({
+          x: b.x,
+          y: b.y + b.hoverHeight,
+          vx: Math.cos(a) * 5.6,
+          vy: Math.sin(a) * 5.6,
+          radius: 9,
+          color: i % 2 === 0 ? '#ffffff' : '#b0bec5',
+          glow: '#e0f7fa',
+          type: 'normal'
+        });
+      }
+    }
+
+    // Pattern 1 (Cycle 0): 4-Arm Rotating White Rune Spiral + Aimed Shot
+    if (cycle === 0 && subTick % 8 === 0) {
+      this.audio.playBossShoot();
+      const baseAngle = this.time * 0.14;
+      for (let arm = 0; arm < 4; arm++) {
+        const a = baseAngle + (arm * Math.PI) / 2;
+        this.bossBullets.push({
+          x: b.x,
+          y: b.y + b.hoverHeight,
+          vx: Math.cos(a) * 5.8,
+          vy: Math.sin(a) * 5.8,
+          radius: 8,
+          color: arm % 2 === 0 ? '#ffffff' : '#80deea',
+          glow: '#ffffff',
+          type: 'normal'
+        });
+      }
+      if (subTick === 24) {
+        const aim = Math.atan2(p.y - (b.y + b.hoverHeight), p.x - b.x);
+        for (let k = -1; k <= 1; k++) {
+          this.bossBullets.push({
+            x: b.x, y: b.y + b.hoverHeight,
+            vx: Math.cos(aim + k * 0.18) * 7.6,
+            vy: Math.sin(aim + k * 0.18) * 7.6,
+            radius: 10, color: '#ffffff', glow: '#00e5ff', type: 'meteor'
+          });
+        }
+      }
+    }
+
+    // Pattern 2 (Cycle 1): Sequential Multi-Laser Surveillance Cameras + Dual-Side Pincer
+    if (cycle === 1) {
+      if ((subTick === 6 || subTick === 16 || subTick === 26 || subTick === 36) && this.surveillanceCameras.length < 8) {
+        if (subTick === 6) {
+          this.addPopupText(b.x, b.y - 65, '🔦 순차 정밀 레이저 조준!', '#ffffff', 22);
+        }
+        const idx = Math.floor((subTick - 6) / 10);
+        const camPositions = [
+          { x: Math.max(70, this.width * 0.16), y: Math.max(110, this.height * 0.24) },
+          { x: Math.min(this.width - 70, this.width * 0.84), y: Math.max(110, this.height * 0.24) },
+          { x: Math.max(70, this.width * 0.14), y: this.height * 0.52 },
+          { x: Math.min(this.width - 70, this.width * 0.86), y: this.height * 0.52 }
+        ];
+        const pos = camPositions[idx % camPositions.length];
+        this.spawnSurveillanceCamera(pos.x, pos.y);
+      }
+      if (subTick % 16 === 0) {
+        const ang = Math.atan2(p.y - (b.y + b.hoverHeight), p.x - b.x);
+        for (let k = -2; k <= 2; k++) {
+          const a = ang + k * 0.16;
+          this.bossBullets.push({
+            x: b.x, y: b.y + b.hoverHeight,
+            vx: Math.cos(a) * 7.2, vy: Math.sin(a) * 7.2,
+            radius: 9, color: '#ffffff', glow: '#b0bec5', type: 'normal'
+          });
+        }
+      }
+    }
+
+    // Pattern 3 (Cycle 2): Pause-and-Snap Homing "정답 추적탄"
+    if (cycle === 2 && subTick === 12) {
+      this.addPopupText(b.x, b.y - 65, '⚡ 필연적 귀결: 추론 추적!', '#e0f7fa', 20);
+      const count = 5;
+      for (let i = 0; i < count; i++) {
+        const a = Math.PI * 0.2 + (i / (count - 1)) * Math.PI * 0.6;
+        this.bossBullets.push({
+          x: b.x,
+          y: b.y + b.hoverHeight,
+          vx: Math.cos(a) * 4.5,
+          vy: Math.sin(a) * 4.5,
+          radius: 9,
+          color: '#ffffff',
+          glow: '#00e5ff',
+          type: 'boomerang',
+          boomState: 'OUT',
+          boomTimer: 30,
+          turnSign: (i % 2 === 0 ? 1 : -1) * 0.4
+        });
+      }
+    }
+
+    // Pattern 4 (Cycle 3): Teleport Strike OR Collapsing White Ring with Safe Gap
+    if (cycle === 3 && subTick === 15) {
+      if (Math.random() < 0.55) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const destX = Math.max(100, Math.min(this.width - 100, p.x + side * 230));
+        const destY = Math.max(110, Math.min(this.height * 0.48, p.y - 130));
+        this.teleportBossTo(destX, destY, () => {
+          this.addPopupText(b.x, b.y - 70, '📖 절대 독해 섬광!', '#ffffff', 24);
+          const aim = Math.atan2(p.y - b.y, p.x - b.x);
+          for (let k = -3; k <= 3; k++) {
+            const a = aim + k * 0.13;
+            this.bossBullets.push({
+              x: b.x, y: b.y,
+              vx: Math.cos(a) * 9.5, vy: Math.sin(a) * 9.5,
+              radius: 9, color: '#ffffff', glow: '#80deea', type: 'normal'
+            });
+          }
+          this.audio.playLaser();
+          this.screenShake = 10;
+        });
+      } else {
+        const ringCount = 14;
+        const gap = Math.floor(Math.random() * ringCount);
+        const r = 240;
+        for (let i = 0; i < ringCount; i++) {
+          if (i === gap || i === (gap + 1) % ringCount) continue;
+          const ang = (Math.PI * 2 * i) / ringCount;
+          const sx = Math.max(20, Math.min(this.width - 20, p.x + Math.cos(ang) * r));
+          const sy = Math.max(60, Math.min(this.height - 60, p.y + Math.sin(ang) * r));
+          const toP = Math.atan2(p.y - sy, p.x - sx);
+          this.bossBullets.push({
+            x: sx, y: sy,
+            vx: Math.cos(toP) * 3.9, vy: Math.sin(toP) * 3.9,
+            radius: 8, color: '#ffffff', glow: '#b0bec5', type: 'normal'
+          });
+        }
+      }
     }
   }
 
@@ -4147,7 +4561,7 @@ class BossGame {
       this.ctx.strokeStyle = this.phase === 4 ? '#e040fb' : '#00e5ff';
       this.ctx.lineWidth = 2;
       this.ctx.shadowColor = this.phase === 4 ? '#d500f9' : '#00e5ff';
-      this.ctx.shadowBlur = 10;
+      // shadowBlur removed for 60fps
 
       this.ctx.beginPath();
       this.ctx.arc(0, 0, 13, 0, Math.PI * 2);
@@ -4194,7 +4608,7 @@ class BossGame {
         this.ctx.strokeStyle = '#ff1744';
         this.ctx.lineWidth = 2.5;
         this.ctx.shadowColor = '#ff5252';
-        this.ctx.shadowBlur = 12;
+        // shadowBlur removed for 60fps
         this.ctx.beginPath();
         this.ctx.moveTo(cam.x, cam.y);
         this.ctx.lineTo(cam.x + Math.cos(cam.lockedAngle) * 1200, cam.y + Math.sin(cam.lockedAngle) * 1200);
@@ -4211,7 +4625,7 @@ class BossGame {
         this.ctx.strokeStyle = this.phase === 4 ? 'rgba(224, 64, 251, 0.85)' : 'rgba(255, 23, 68, 0.85)';
         this.ctx.lineWidth = 14;
         this.ctx.shadowColor = this.phase === 4 ? '#d500f9' : '#ff1744';
-        this.ctx.shadowBlur = 20;
+        // shadowBlur removed for 60fps
         this.ctx.beginPath();
         this.ctx.moveTo(cam.x, cam.y);
         this.ctx.lineTo(lx, ly);
@@ -4405,7 +4819,7 @@ class BossGame {
   hideAllCutscenes() {
     const layer = document.getElementById('cutscene-layer');
     if (layer) layer.classList.remove('active');
-    ['brain-accel-cutscene', 'heart-accel-cutscene', 'triple-accel-cutscene', 'golden-accel-cutscene'].forEach(id => {
+    ['brain-accel-cutscene', 'heart-accel-cutscene', 'triple-accel-cutscene', 'golden-accel-cutscene', 'perfect-flashback-cutscene'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
@@ -4788,7 +5202,7 @@ class BossGame {
 
           this.phase = 3;
           this.boss.phase = 3;
-          this.boss.maxHp = this.difficulty === 'LEET' ? 2700 : (this.difficulty === 'HARD' ? 1800 : 1500);
+          this.boss.maxHp = this.difficulty === 'LEET_PLUS' ? 3600 : (this.difficulty === 'LEET' ? 2700 : (this.difficulty === 'HARD' ? 1800 : 1500));
           this.boss.hp = this.boss.maxHp;
           this.boss.isCutsceneLocked = false;
           this.boss.isTeleporting = false;
@@ -4960,7 +5374,7 @@ class BossGame {
       // Phase 4 activation
       this.phase = 4;
       this.boss.phase = 4;
-      this.boss.maxHp = this.difficulty === 'LEET' ? 2250 : 1500;
+      this.boss.maxHp = this.difficulty === 'LEET_PLUS' ? 3000 : (this.difficulty === 'LEET' ? 2250 : 1500);
       this.boss.hp = this.boss.maxHp; // Refill HP for the ultimate phase!
       this.boss.isCutsceneLocked = false;
       this.boss.isTeleporting = false;
@@ -4979,7 +5393,7 @@ class BossGame {
       // Update HUD for Triple Accel
       document.getElementById('boss-name-text').innerText = '최강의 리트냥이 (트리플 악셀)';
       const badge = document.getElementById('boss-badge');
-      badge.innerText = this.difficulty === 'LEET' ? 'PHASE 4: 트리플 악셀 (LEET)' : 'PHASE 4: 트리플 악셀 (불수능)';
+      badge.innerText = this.difficulty === 'LEET_PLUS' ? 'PHASE 4: 트리플 악셀 (LEET?)' : (this.difficulty === 'LEET' ? 'PHASE 4: 트리플 악셀 (LEET)' : 'PHASE 4: 트리플 악셀 (불수능)');
       badge.style.borderColor = '#d500f9';
       badge.style.color = '#e040fb';
       badge.style.textShadow = '0 0 14px #d500f9';
@@ -5136,8 +5550,8 @@ class BossGame {
         // Phase 5 activation
         this.phase = 5;
         this.boss.phase = 5;
-        this.boss.maxHp = 2000;
-        this.boss.hp = 2000; // Refill HP for Final Phase 5
+        this.boss.maxHp = this.difficulty === 'LEET_PLUS' ? 2800 : 2000;
+        this.boss.hp = this.boss.maxHp; // Refill HP for Final Phase 5
         this.boss.isCutsceneLocked = false;
         this.boss.isTeleporting = false;
         this.boss.teleportState = 'IDLE';
@@ -5155,7 +5569,7 @@ class BossGame {
         // Update HUD for Brain Full Accel
         document.getElementById('boss-name-text').innerText = '최강의 리트냥이 (브레인 풀악셀)';
         const badge = document.getElementById('boss-badge');
-        badge.innerText = 'FINAL PHASE 5: 브레인 풀악셀 (LEET)';
+        badge.innerText = this.difficulty === 'LEET_PLUS' ? 'FINAL PHASE 5: 브레인 풀악셀 (LEET?)' : 'FINAL PHASE 5: 브레인 풀악셀 (LEET)';
         badge.style.borderColor = '#ffd700';
         badge.style.color = '#ffd700';
         badge.style.textShadow = '0 0 16px #ffd700';
@@ -5165,6 +5579,225 @@ class BossGame {
         this.addPopupText(this.boss.x, this.boss.y - 80, "✨👑 브레인 풀악셀 최종 강림! 👑✨", "#ffd700", 42);
       }, 2800);
     }, 2000);
+  }
+
+  triggerPerfectReadingCutscene() {
+    this.boss.isCutsceneLocked = true;
+    this.state = 'CUTSCENE';
+    this.audio.stopBGM();
+
+    this.bossBullets = [];
+    this.playerBullets = [];
+    this.surveillanceCameras = [];
+    this.boss.isTeleporting = false;
+    this.boss.teleportState = 'IDLE';
+
+    const fbStage = document.getElementById('perfect-flashback-cutscene');
+    const fbImg = document.getElementById('flashback-img');
+    const fbMock = document.getElementById('flashback-mockeries');
+    const fbSub = document.getElementById('flashback-subtitle');
+    const layer = document.getElementById('cutscene-layer');
+
+    const mockeries = [
+      { text: '"야 저게 리트 만점자래 ㅋㅋ"', x: '8%', y: '14%', delay: 200 },
+      { text: '"또 레이드 당해서 눕네 ㅉㅉ"', x: '58%', y: '18%', delay: 600 },
+      { text: '"패링 한 번에 녹는 허접 보스"', x: '12%', y: '38%', delay: 1000 },
+      { text: '"고카페인 궁극기만 켜도 잡히네 ㅋㅋ"', x: '52%', y: '44%', delay: 1400 },
+      { text: '"만점자 타이틀 반납해라 ㅋㅋ"', x: '15%', y: '64%', delay: 1850 },
+      { text: '"이제 끝물 아니냐?"', x: '64%', y: '68%', delay: 2300 },
+    ];
+
+    if (layer && fbStage && fbImg && fbMock && fbSub) {
+      this.hideAllCutscenes();
+      layer.classList.add('active');
+      fbStage.style.display = 'flex';
+      fbImg.src = 'assets/flashback_1.jpg';
+      fbImg.classList.remove('zooming');
+      void fbImg.offsetWidth;
+      fbImg.classList.add('zooming');
+      fbMock.innerHTML = '';
+      fbSub.innerText = '“…왜 다들 나만 조롱하고 괴롭히는 거지?”';
+
+      this.audio.playTensionRiser();
+
+      mockeries.forEach(m => {
+        setTimeout(() => {
+          if (this.state !== 'CUTSCENE') return;
+          const div = document.createElement('div');
+          div.className = 'mockery-quote';
+          div.style.left = m.x;
+          div.style.top = m.y;
+          div.innerText = m.text;
+          fbMock.appendChild(div);
+        }, m.delay);
+      });
+    }
+
+    // Stage 2 (3.2s): Angry Awakening Flashback 2
+    setTimeout(() => {
+      if (fbImg && fbMock && fbSub) {
+        this.triggerFlash(0.65);
+        this.screenShake = 18;
+        this.audio.playHeartBeat();
+        fbMock.innerHTML = '';
+        fbImg.src = 'assets/flashback_2.jpg';
+        fbSub.innerText = '“더 이상은 못 참아… 그 잘난 ‘궁극기’부터 부숴주지.”';
+      }
+    }, 3200);
+
+    // Stage 3 (5.1s): Return to arena -> Boss smoothly flies to Ultimate UI & Punches to Shatter!
+    setTimeout(() => {
+      this.hideAllCutscenes();
+      this.boss.x = this.width / 2;
+      this.boss.y = this.height * 0.28;
+      this.boss.hoverHeight = 0;
+      this.perfectPunchActive = true;
+      this.perfectPunchFrame = 0;
+
+      // Target #slot-ultimate (or #touch-btn-ult on mobile)
+      const ultSlot = document.getElementById('slot-ultimate');
+      const touchUlt = document.getElementById('touch-btn-ult');
+      let targetX = this.width * 0.72;
+      let targetY = this.height * 0.85;
+      const activeEl = (ultSlot && ultSlot.getBoundingClientRect().width > 0) ? ultSlot : touchUlt;
+      if (activeEl) {
+        const rect = activeEl.getBoundingClientRect();
+        if (rect.width > 0) {
+          targetX = rect.left + rect.width / 2;
+          targetY = rect.top + rect.height / 2;
+        }
+      }
+
+      // Keep full arena visible so the boss flying from center to UI is clearly seen!
+      this.targetCameraZoom = 1.0;
+      this.targetCameraFocusX = this.width / 2;
+      this.targetCameraFocusY = this.height / 2;
+
+      const startX = this.boss.x;
+      const startY = this.boss.y;
+      const punchStandX = Math.max(80, targetX - 75);
+      const punchStandY = Math.max(80, targetY - 25);
+
+      // Phase A (0 ~ 650ms): Smoothly dash to the Ultimate UI with afterimages
+      const flyStart = performance.now();
+      const flyDuration = 650;
+      const flyStep = (now) => {
+        if (!this.perfectPunchActive) return;
+        const t = Math.min(1, (now - flyStart) / flyDuration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        this.boss.x = startX + (punchStandX - startX) * ease;
+        this.boss.y = startY + (punchStandY - startY) * ease;
+        if (Math.random() < 0.5) {
+          this.afterimages.push({ x: this.boss.x, y: this.boss.y, radius: 34, alpha: 0.55, color: '#ffffff' });
+        }
+        if (t < 1) {
+          requestAnimationFrame(flyStep);
+        }
+      };
+      requestAnimationFrame(flyStep);
+
+      // Phase B (650ms ~ 1850ms): Play 10-frame punch animation right next to Ultimate UI!
+      for (let step = 0; step < 10; step++) {
+        setTimeout(() => {
+          this.perfectPunchFrame = step;
+          if (step === 6) {
+            // IMPACT: Shatter Ultimate UI!
+            this.ultimateDisabled = true;
+            this.player.ultimateActive = false;
+            this.player.ultimateTimer = 0;
+            this.player.ultimateGauge = 0;
+            if (ultSlot) ultSlot.classList.add('shattered');
+            if (touchUlt) touchUlt.classList.add('shattered');
+
+            this.audio.playExplosion();
+            this.triggerFlash(0.9);
+            this.screenShake = 36;
+            this.createShockwave(targetX, targetY, '#ffffff', 280, 14);
+            this.createShockwave(targetX, targetY, '#ff1744', 180, 10);
+            this.addPopupText(targetX, targetY - 50, '💥 궁극기 UI 파괴!!', '#ff1744', 30);
+
+            for (let k = 0; k < 28; k++) {
+              const a = Math.random() * Math.PI * 2;
+              const spd = Math.random() * 8 + 3;
+              this.particles.push({
+                x: targetX, y: targetY,
+                vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+                radius: Math.random() * 5 + 2,
+                color: k % 2 === 0 ? '#ffffff' : '#ff5252',
+                life: 30, maxLife: 30
+              });
+            }
+          }
+        }, 650 + step * 120);
+      }
+    }, 5100);
+
+    // Stage 4 (7.0s): Boss returns to center & plays 4-stage Perfect Reading Awakening!
+    setTimeout(() => {
+      this.perfectPunchActive = false;
+      this.boss.x = this.width / 2;
+      this.boss.y = this.height * 0.44;
+      this.targetCameraZoom = 1.35;
+      this.targetCameraFocusX = this.boss.x;
+      this.targetCameraFocusY = this.boss.y;
+
+      this.cutscenePrePhase = 'PERFECT';
+      this.cutscenePreStage = 1;
+      this.audio.playTensionRiser();
+      this.createShockwave(this.boss.x, this.boss.y, '#ffffff', 220, 10);
+      this.addPopupText(this.boss.x, this.boss.y - 115, '📖 모든 지문을 꿰뚫는다... (1/4)', '#ffffff', 22);
+
+      setTimeout(() => {
+        this.cutscenePreStage = 2;
+        this.screenShake = 14;
+        this.createShockwave(this.boss.x, this.boss.y, '#e0f7fa', 280, 12);
+        this.addPopupText(this.boss.x, this.boss.y - 115, '📖 사고 속도 극대화! (2/4)', '#e0f7fa', 24);
+      }, 500);
+
+      setTimeout(() => {
+        this.cutscenePreStage = 3;
+        this.screenShake = 22;
+        this.audio.playBrainAccelRoar();
+        this.triggerFlash(0.55);
+        this.createShockwave(this.boss.x, this.boss.y, '#ffffff', 380, 16);
+        this.addPopupText(this.boss.x, this.boss.y - 115, '📖 절대 지성 해방! (3/4)', '#ffffff', 26);
+      }, 1000);
+
+      setTimeout(() => {
+        this.cutscenePreStage = 4;
+        this.screenShake = 30;
+        this.triggerFlash(0.85);
+        this.createShockwave(this.boss.x, this.boss.y, '#ffffff', 500, 20);
+        this.addPopupText(this.boss.x, this.boss.y - 115, '📖 『퍼팩트 리딩──────!!!』', '#ffffff', 30);
+      }, 1500);
+
+      // Stage 5 (2.1s after Stage 4 start): Activate Phase 6!
+      setTimeout(() => {
+        this.cutscenePrePhase = null;
+        this.phase = 6;
+        this.boss.phase = 6;
+        this.boss.y = this.height * 0.28;
+        this.boss.maxHp = 5600; // 2x Phase 5 HP (2800 * 2)
+        this.boss.hp = this.boss.maxHp;
+        this.boss.isCutsceneLocked = false;
+        this.state = 'PLAYING';
+
+        this.targetCameraZoom = 1.0;
+        this.targetCameraFocusX = this.width / 2;
+        this.targetCameraFocusY = this.height / 2;
+
+        document.getElementById('boss-name-text').innerText = '절대지성 리트냥이 (퍼팩트 리딩)';
+        const badge = document.getElementById('boss-badge');
+        badge.innerText = 'FINAL PHASE 6: 퍼팩트 리딩 (궁극기 파괴)';
+        badge.style.borderColor = '#ffffff';
+        badge.style.color = '#ffffff';
+        badge.style.textShadow = '0 0 14px #ffffff';
+        document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #ffffff 0%, #b0bec5 50%, #80deea 100%)';
+
+        this.audio.startBGM(4);
+        this.addPopupText(this.boss.x, this.boss.y - 80, '📖 퍼팩트 리딩 강림! (패링 -90% / 궁극기 봉인)', '#ffffff', 28);
+      }, 1900);
+    }, 7000);
   }
 
   drawECGFlatline() {
@@ -5279,7 +5912,33 @@ class BossGame {
       }
     }
 
-    if (p.isDashing) {
+    if (Math.hypot(p.knockbackVx || 0, p.knockbackVy || 0) > 1.2) {
+      p.x += p.knockbackVx;
+      p.y += p.knockbackVy;
+      this.afterimages.push({ x: p.x, y: p.y, radius: p.radius, alpha: 0.7, color: '#ff1744' });
+
+      const minX = p.radius + 10;
+      const maxX = this.width - p.radius - 10;
+      const minY = p.radius + 60;
+      const maxY = this.height - p.radius - 80;
+      let hitWall = false;
+      if (p.x <= minX) { p.x = minX; p.knockbackVx = Math.abs(p.knockbackVx) * 0.45; hitWall = true; }
+      else if (p.x >= maxX) { p.x = maxX; p.knockbackVx = -Math.abs(p.knockbackVx) * 0.45; hitWall = true; }
+      if (p.y <= minY) { p.y = minY; p.knockbackVy = Math.abs(p.knockbackVy) * 0.45; hitWall = true; }
+      else if (p.y >= maxY) { p.y = maxY; p.knockbackVy = -Math.abs(p.knockbackVy) * 0.45; hitWall = true; }
+
+      if (hitWall && !p.knockbackWallHit) {
+        p.knockbackWallHit = true;
+        this.screenShake = 32;
+        this.audio.playExplosion();
+        this.createShockwave(p.x, p.y, '#ff5252', 160, 10);
+        this.addPopupText(p.x, p.y - 35, '💥 벽 충돌!!', '#ff1744', 24);
+        this.playerTakeDamage(18);
+      }
+
+      p.knockbackVx *= 0.90;
+      p.knockbackVy *= 0.90;
+    } else if (p.isDashing) {
       p.x += p.dashDir.x * speed * 2.2;
       p.y += p.dashDir.y * speed * 2.2;
       p.dashTimer--;
@@ -5525,8 +6184,8 @@ class BossGame {
 
       this.bossAttackPhase3();
 
-      // 불수능 모드(HARD) 및 LEET 시험 모드(LEET)에서 3페이즈 50% HP 도달 시 -> 4페이즈 (트리플 악셀) 각성!
-      if ((this.difficulty === 'HARD' || this.difficulty === 'LEET') && b.hp <= b.maxHp * 0.5) {
+      // 불수능 모드(HARD) 및 LEET 시험 모드(LEET / LEET_PLUS)에서 3페이즈 50% HP 도달 시 -> 4페이즈 (트리플 악셀) 각성!
+      if ((this.difficulty === 'HARD' || this.difficulty === 'LEET' || this.difficulty === 'LEET_PLUS') && b.hp <= b.maxHp * 0.5) {
         this.triggerTripleAccelCutscene();
       } else if (b.hp <= 0) {
         b.hp = 0;
@@ -5551,7 +6210,7 @@ class BossGame {
       this.bossAttackPhase4();
 
       // LEET 난이도에서 4페이즈 50% HP 이하 도달 시 -> 5페이즈 (브레인 풀악셀) 각성!
-      if (this.difficulty === 'LEET' && b.hp <= b.maxHp * 0.5) {
+      if ((this.difficulty === 'LEET' || this.difficulty === 'LEET_PLUS') && b.hp <= b.maxHp * 0.5) {
         this.triggerGoldenAccelCutscene();
       } else if (b.hp <= 0) {
         b.hp = 0;
@@ -5575,10 +6234,133 @@ class BossGame {
 
       this.bossAttackPhase5();
 
-      // Final Victory when Phase 5 Brain Full Accel is defeated!
+      // Final Victory when Phase 5 Brain Full Accel is defeated (LEET_PLUS awakens to Phase 6: Perfect Reading!)
+      if (b.hp <= 0) {
+        b.hp = 0;
+        if (this.difficulty === 'LEET_PLUS') {
+          this.triggerPerfectReadingCutscene();
+        } else {
+          this.triggerVictory();
+        }
+      }
+    } else if (this.phase === 6) {
+      // Phase 6: Perfect Reading Focus Stance & White-Silver Aura Sparks
+      if (this.perfectFocus.kicking) {
+        this.perfectFocus.kickTimer++;
+        const frameDur = this.perfectFocus.kickFrame >= 4 ? 18 : 10;
+        if (this.perfectFocus.kickTimer >= frameDur) {
+          this.perfectFocus.kickTimer = 0;
+          this.perfectFocus.kickFrame++;
+          if (this.perfectFocus.kickFrame > 4) {
+            this.perfectFocus.kicking = false;
+            this.perfectFocus.active = false;
+            this.perfectFocus.cooldown = 840;
+          }
+        }
+      } else {
+        if (this.perfectFocus.active) {
+          this.perfectFocus.timer--;
+          if (this.perfectFocus.timer <= 0) {
+            this.perfectFocus.active = false;
+            this.perfectFocus.cooldown = 840;
+          }
+        } else {
+          this.perfectFocus.cooldown--;
+          if (this.perfectFocus.cooldown <= 0) {
+            this.perfectFocus.active = true;
+            this.perfectFocus.timer = 240; // 4s danger window
+            this.addPopupText(b.x, b.y - 80, '⚠️ 보스 집중 상태! 패링 금지!', '#ff1744', 24);
+          }
+        }
+        if (Math.random() < 0.7) {
+          this.particles.push({
+            x: b.x + (Math.random() - 0.5) * 85,
+            y: b.y + b.hoverHeight + (Math.random() - 0.5) * 130 + 15,
+            vx: (Math.random() - 0.5) * 4,
+            vy: -Math.random() * 6 - 2,
+            radius: Math.random() * 5 + 2,
+            color: Math.random() < 0.6 ? '#ffffff' : '#b0bec5',
+            life: 28,
+            maxLife: 28
+          });
+        }
+        this.bossAttackPhase6();
+      }
+
+      // Random-position Lightning Strikes (Phase 6)
+      if (this.time % 85 === 0 && this.perfectLightnings.length <= 4) {
+        const count = 2 + (Math.random() < 0.45 ? 1 : 0);
+        for (let i = 0; i < count; i++) {
+          this.perfectLightnings.push({
+            x: 70 + Math.random() * Math.max(80, this.width - 140),
+            y: this.height * (0.34 + Math.random() * 0.50),
+            radius: 54,
+            warnTimer: 60,
+            maxWarn: 60,
+            strikeTimer: 16,
+            struck: false
+          });
+        }
+      }
+      for (let i = this.perfectLightnings.length - 1; i >= 0; i--) {
+        const lt = this.perfectLightnings[i];
+        if (lt.warnTimer > 0) {
+          lt.warnTimer--;
+        } else {
+          if (!lt.struck) {
+            lt.struck = true;
+            this.audio.playExplosion();
+            this.screenShake = Math.max(this.screenShake, 10);
+            this.createShockwave(lt.x, lt.y, '#80deea', lt.radius * 1.4, 8);
+            const pDist = Math.hypot(this.player.x - lt.x, this.player.y - lt.y);
+            if (pDist < lt.radius + this.player.radius * 0.65 && !this.player.isInvulnerable) {
+              this.playerTakeDamage(16);
+            }
+          }
+          lt.strikeTimer--;
+          if (lt.strikeTimer <= 0) {
+            this.perfectLightnings.splice(i, 1);
+          }
+        }
+      }
+
       if (b.hp <= 0) {
         b.hp = 0;
         this.triggerVictory();
+      }
+    }
+
+    // LEET_PLUS ("LEET 시험?") Enhanced Extra Volley (Zero-lag capped)
+    if (this.difficulty === 'LEET_PLUS' && this.time % 75 === 0 && this.bossBullets.length < 150) {
+      const p = this.player;
+      const baseAng = Math.atan2(p.y - (b.y + b.hoverHeight), p.x - b.x);
+      if (this.phase <= 2) {
+        for (let k = -1; k <= 1; k++) {
+          const a = baseAng + k * 0.22;
+          this.bossBullets.push({
+            x: b.x, y: b.y + b.hoverHeight,
+            vx: Math.cos(a) * 5.2, vy: Math.sin(a) * 5.2,
+            radius: 8, color: '#ff4081', glow: '#ffd700', type: 'normal'
+          });
+        }
+      } else if (this.phase <= 4) {
+        for (let k = 0; k < 6; k++) {
+          const a = (Math.PI * 2 * k) / 6 + this.time * 0.04;
+          this.bossBullets.push({
+            x: b.x, y: b.y + b.hoverHeight,
+            vx: Math.cos(a) * 4.8, vy: Math.sin(a) * 4.8,
+            radius: 8, color: '#ff4081', glow: '#ffffff', type: 'normal'
+          });
+        }
+      } else {
+        for (let k = -2; k <= 2; k++) {
+          const a = baseAng + k * 0.16;
+          this.bossBullets.push({
+            x: b.x, y: b.y + b.hoverHeight,
+            vx: Math.cos(a) * 5.8, vy: Math.sin(a) * 5.8,
+            radius: 9, color: '#ffd700', glow: '#ff4081', type: 'meteor'
+          });
+        }
       }
     }
   }
@@ -5612,8 +6394,10 @@ class BossGame {
           if (pb.isCheckmark) {
             if (this.difficulty === 'CHEAT') {
               dmg = pb.invertReduced ? 8 : Math.max(1, Math.round(dmg * 0.25));
-            } else if (this.difficulty === 'LEET') {
-              dmg = Math.max(1, Math.round(dmg * 0.25)); // LEET 난이도: 패링 반사 데미지 75% 감소
+            } else if (this.phase === 6) {
+              dmg = Math.max(1, Math.round(dmg * 0.1)); // 퍼팩트 리딩: 패링 반사 데미지 90% 감소
+            } else if ((this.difficulty === 'LEET' || this.difficulty === 'LEET_PLUS') && this.phase === 5) {
+              dmg = Math.max(1, Math.round(dmg * 0.25)); // 브레인 풀악셀: 패링 반사 데미지 75% 감소
             }
           }
           if (this.difficulty === 'CHEAT' && this.cheatExam.damageBuffTimer > 0 && !pb.invertReduced) {
@@ -5739,7 +6523,8 @@ class BossGame {
           continue;
         }
         if (!this.player.isInvulnerable) {
-          this.playerTakeDamage(bb.type === 'meteor' ? 22 : 12);
+          const baseDmg = bb.type === 'meteor' ? 22 : 12;
+          this.playerTakeDamage(this.difficulty === 'LEET_PLUS' ? baseDmg + 3 : baseDmg);
           this.bossBullets.splice(i, 1);
           continue;
         }
@@ -5753,6 +6538,10 @@ class BossGame {
   }
 
   playerTakeDamage(amount) {
+    if (this.devGodMode) {
+      this.usedDevModeInRun = true;
+      return;
+    }
     let finalDmg = amount;
     if (this.player.ultimateActive) {
       finalDmg = amount * 0.5; // 궁 활성화 시 받는 피해 -50%
@@ -5882,7 +6671,12 @@ class BossGame {
     }
 
     if (d.cdUltimate && d.slotUltimate) {
-      if (this.player.ultimateActive) {
+      if (this.ultimateDisabled) {
+        d.cdUltimate.style.height = '100%';
+        d.cdUltimate.style.background = 'rgba(40, 0, 0, 0.85)';
+        d.cdUltimate.innerText = '파괴됨';
+        d.slotUltimate.classList.remove('ready');
+      } else if (this.player.ultimateActive) {
         d.cdUltimate.style.height = '100%';
         d.cdUltimate.style.background = 'rgba(255, 215, 0, 0.45)';
         d.cdUltimate.innerText = `${(this.player.ultimateTimer / 60).toFixed(1)}s`;
@@ -5906,7 +6700,10 @@ class BossGame {
 
     // Update Mobile Touch Buttons
     if (d.touchBtnUlt) {
-      if ((this.player.ultimateActive || this.player.ultimateGauge >= 100) && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
+      if (this.ultimateDisabled) {
+        d.touchBtnUlt.disabled = true;
+        d.touchBtnUlt.classList.remove('ready');
+      } else if ((this.player.ultimateActive || this.player.ultimateGauge >= 100) && (!this.player.ultimateCooldown || this.player.ultimateCooldown <= 0)) {
         d.touchBtnUlt.disabled = false;
         d.touchBtnUlt.classList.add('ready');
       } else {
@@ -5938,7 +6735,10 @@ class BossGame {
     if (timeEl) timeEl.innerText = this.formatPreciseTime(elapsedSecs);
     if (parryEl) parryEl.innerText = `${this.stats.parries}회`;
     if (diffEl) {
-      if (this.difficulty === 'CHEAT') {
+      if (this.difficulty === 'LEET_PLUS') {
+        diffEl.innerText = 'LEET 시험? (HIDDEN)';
+        diffEl.style.color = '#ff4081';
+      } else if (this.difficulty === 'CHEAT') {
         diffEl.innerText = '부정 시험 (CHEAT)';
         diffEl.style.color = '#ff1744';
       } else if (this.difficulty === 'LEET') {
@@ -5973,7 +6773,7 @@ class BossGame {
 
     const wallSecs = (Date.now() - this.battleStartTime) / 1000;
     const elapsedSecs = this.battlePlayFrames > 0 ? Math.min(wallSecs, this.battlePlayFrames / 60) : wallSecs;
-    const phaseNames = { 1: "PHASE 1 (통상 폼)", 2: "PHASE 2 (브레인 악셀)", 3: "PHASE 3 (하트 악셀)", 4: "PHASE 4 (트리플 악셀)" };
+    const phaseNames = { 1: "PHASE 1 (통상 폼)", 2: "PHASE 2 (브레인 악셀)", 3: "PHASE 3 (하트 악셀)", 4: "PHASE 4 (트리플 악셀)", 5: "PHASE 5 (브레인 풀악셀)", 6: "FINAL PHASE 6 (퍼팩트 리딩)" };
     const bossHpPct = Math.max(0, Math.min(100, (this.boss.hp / this.boss.maxHp) * 100));
 
     const timeEl = document.getElementById('stat-defeat-time');
@@ -6054,6 +6854,9 @@ class BossGame {
     // 부정 시험 (CHEAT) Gimmicks Overlay
     this.renderCheatExamGimmicks();
 
+    // Phase 6: Random Lightning Warnings & Strikes
+    this.renderPerfectLightnings();
+
     // Teleport Destination Warning (Red Exclamation Mark & Contracting Ring)
     this.renderTeleportLandingWarning();
 
@@ -6070,6 +6873,64 @@ class BossGame {
     this.renderPopupTexts();
 
     this.ctx.restore();
+  }
+
+  renderPerfectLightnings() {
+    if (!this.perfectLightnings || this.perfectLightnings.length === 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    for (const lt of this.perfectLightnings) {
+      if (lt.warnTimer > 0) {
+        const progress = 1 - lt.warnTimer / lt.maxWarn;
+        ctx.fillStyle = 'rgba(255, 23, 68, 0.16)';
+        ctx.strokeStyle = '#ff5252';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(lt.x, lt.y, lt.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Expanding fill ring toward impact
+        ctx.strokeStyle = '#ffd700';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(lt.x, lt.y, lt.radius * progress, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.font = 'bold 20px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffd700';
+        ctx.fillText('⚡', lt.x, lt.y);
+      } else {
+        // Active jagged lightning bolt from top of screen to (lt.x, lt.y)
+        const alpha = Math.max(0, lt.strikeTimer / 16);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#80deea';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(lt.x + (Math.random() - 0.5) * 18, 0);
+        const segs = 6;
+        for (let s = 1; s < segs; s++) {
+          const sy = (lt.y * s) / segs;
+          const sx = lt.x + (Math.random() - 0.5) * 34;
+          ctx.lineTo(sx, sy);
+        }
+        ctx.lineTo(lt.x, lt.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.beginPath();
+        ctx.arc(lt.x, lt.y, lt.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.restore();
   }
 
   renderBackground() {
@@ -6108,6 +6969,16 @@ class BossGame {
       this.ctx.fillStyle = grad;
       this.ctx.fillRect(0, 0, this.width, this.height);
     }
+
+    // Phase 6: Focus Stance Red Danger Tint
+    if (this.phase === 6 && this.perfectFocus && this.perfectFocus.active) {
+      const pulse = 0.13 + Math.sin(this.time * 0.18) * 0.05;
+      this.ctx.fillStyle = `rgba(255, 20, 40, ${pulse})`;
+      this.ctx.fillRect(0, 0, this.width, this.height);
+      this.ctx.strokeStyle = 'rgba(255, 23, 68, 0.55)';
+      this.ctx.lineWidth = 8;
+      this.ctx.strokeRect(4, 4, this.width - 8, this.height - 8);
+    }
   }
 
   renderTeleportLandingWarning() {
@@ -6141,7 +7012,7 @@ class BossGame {
     this.ctx.setLineDash([8, 6]);
     this.ctx.lineDashOffset = -this.time * 1.5;
     this.ctx.shadowColor = '#ff1744';
-    this.ctx.shadowBlur = 16;
+    // shadowBlur removed for 60fps
     this.ctx.stroke();
     this.ctx.restore();
 
@@ -6153,7 +7024,7 @@ class BossGame {
     this.ctx.strokeStyle = progress > 0.65 ? '#ff1744' : '#ffd600';
     this.ctx.lineWidth = 3.5;
     this.ctx.shadowColor = progress > 0.65 ? '#ff1744' : '#ffd600';
-    this.ctx.shadowBlur = 20;
+    // shadowBlur removed for 60fps
     this.ctx.stroke();
     this.ctx.restore();
 
@@ -6184,7 +7055,7 @@ class BossGame {
     this.ctx.closePath();
     this.ctx.fillStyle = '#ff1744';
     this.ctx.shadowColor = '#ff1744';
-    this.ctx.shadowBlur = 25;
+    // shadowBlur removed for 60fps
     this.ctx.fill();
 
     this.ctx.strokeStyle = '#ffffff';
@@ -6197,14 +7068,14 @@ class BossGame {
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'middle';
     this.ctx.shadowColor = '#000000';
-    this.ctx.shadowBlur = 6;
+    // shadowBlur removed for 60fps
     this.ctx.fillText('!', 0, 1);
 
     // 5. Danger Warning Label
     this.ctx.font = 'bold 13px "Noto Sans KR", sans-serif';
     this.ctx.fillStyle = '#ff5252';
     this.ctx.shadowColor = '#000000';
-    this.ctx.shadowBlur = 4;
+    // shadowBlur removed for 60fps
     this.ctx.fillText('⚠️ 착지 경고', 0, badgeSize + 16);
 
     // 6. Gauge Countdown Bar
@@ -6232,6 +7103,43 @@ class BossGame {
     if (this.phase === 2) fullBodyImg = this.imgFullBodyP2;
     if (this.phase === 3 || this.phase === 4) fullBodyImg = this.imgFullBodyP3;
     if (this.phase === 5) fullBodyImg = this.imgGolden4;
+    if (this.phase === 6) fullBodyImg = this.imgPerfect[3];
+
+    // Punch-Shatter Ultimate UI Cutscene Sprite
+    if (this.perfectPunchActive) {
+      this.ctx.save();
+      this.ctx.translate(b.x, hoverY);
+      const pImg = this.imgPunch[Math.min(this.imgPunch.length - 1, Math.max(0, this.perfectPunchFrame))];
+      if (pImg && pImg.complete) {
+        this.ctx.drawImage(pImg, -90, -90, 180, 220);
+      }
+      this.ctx.restore();
+      return;
+    }
+
+    // Phase 6: Focus Stance (boss_kick_1) & Spinning Back-Kick (boss_kick_2..5)
+    if (this.phase === 6 && this.perfectFocus && (this.perfectFocus.kicking || this.perfectFocus.active)) {
+      this.ctx.save();
+      this.ctx.translate(b.x, hoverY);
+      const kIdx = this.perfectFocus.kicking ? Math.min(4, Math.max(1, this.perfectFocus.kickFrame)) : 0;
+      const kImg = this.imgKick[kIdx];
+      if (kImg && kImg.complete && kImg.height > 0) {
+        const kh = 230;
+        const kw = Math.round(kh * (kImg.width / kImg.height));
+        if (this.perfectFocus.kicking && this.perfectFocus.kickDir === -1) {
+          this.ctx.scale(-1, 1);
+        }
+        this.ctx.drawImage(kImg, -Math.round(kw / 2), -95, kw, kh);
+      }
+      if (!this.perfectFocus.kicking) {
+        this.ctx.font = 'bold 15px "Noto Sans KR", sans-serif';
+        this.ctx.textAlign = 'center';
+        this.ctx.fillStyle = '#ff5252';
+        this.ctx.fillText('⚠️ 집중 중 (패링 금지!)', 0, -105);
+      }
+      this.ctx.restore();
+      return;
+    }
 
     // Pre-Cutscene 4-Stage Awakening Motion Rendering (Brain Accel, Heart Accel, Triple Accel, Golden Full Accel)
     if (this.cutscenePrePhase) {
@@ -6252,7 +7160,7 @@ class BossGame {
 
       if (this.cutscenePrePhase === 'BRAIN') {
         this.ctx.shadowColor = '#00f0ff';
-        this.ctx.shadowBlur = 24 + this.cutscenePreStage * 5;
+        // shadowBlur removed for 60fps
         if (this.cutscenePreStage === 1) {
           sprite = this.imgBrain1;
           sw = 138; sh = 228; sx = -69; sy = -72;
@@ -6268,7 +7176,7 @@ class BossGame {
         }
       } else if (this.cutscenePrePhase === 'HEART') {
         this.ctx.shadowColor = '#ff6d00';
-        this.ctx.shadowBlur = 26 + this.cutscenePreStage * 6;
+        // shadowBlur removed for 60fps
         if (this.cutscenePreStage === 1) {
           sprite = this.imgHeart1;
           sw = 138; sh = 228; sx = -69; sy = -72;
@@ -6284,7 +7192,7 @@ class BossGame {
         }
       } else if (this.cutscenePrePhase === 'TRIPLE') {
         this.ctx.shadowColor = '#d500f9';
-        this.ctx.shadowBlur = 28 + this.cutscenePreStage * 6;
+        // shadowBlur removed for 60fps
         if (this.cutscenePreStage === 1) {
           sprite = this.imgTriple1;
           sw = 138; sh = 230; sx = -69; sy = -74;
@@ -6300,7 +7208,7 @@ class BossGame {
         }
       } else if (this.cutscenePrePhase === 'GOLDEN') {
         this.ctx.shadowColor = '#ffd700';
-        this.ctx.shadowBlur = 32 + this.cutscenePreStage * 6;
+        // shadowBlur removed for 60fps
         if (this.cutscenePreStage === 1) {
           sprite = this.imgGolden1;
           sw = 138; sh = 230; sx = -69; sy = -74;
@@ -6313,6 +7221,17 @@ class BossGame {
         } else if (this.cutscenePreStage === 4) {
           sprite = this.imgGolden4;
           sw = 182; sh = 250; sx = -91; sy = -86;
+        }
+      } else if (this.cutscenePrePhase === 'PERFECT') {
+        const idx = Math.min(3, Math.max(0, this.cutscenePreStage - 1));
+        sprite = this.imgPerfect[idx];
+        if (sprite && sprite.complete && sprite.height > 0) {
+          sh = 250;
+          sw = Math.round(sh * (sprite.width / sprite.height));
+          sx = -Math.round(sw / 2);
+          sy = -95;
+        } else {
+          sw = 140; sh = 250; sx = -70; sy = -95;
         }
       }
 
@@ -6355,22 +7274,22 @@ class BossGame {
         tpImg = this.imgTp1Charge;
         tpW = 142; tpH = 232; tpX = -71; tpY = -75;
         this.ctx.shadowColor = '#d500f9';
-        this.ctx.shadowBlur = 24;
+        // shadowBlur removed for 60fps
       } else if (b.teleportState === 'DISSOLVE') {
         tpImg = this.imgTp2Dissolve;
         tpW = 155; tpH = 220; tpX = -77; tpY = -70;
         this.ctx.shadowColor = '#00f0ff';
-        this.ctx.shadowBlur = 22;
+        // shadowBlur removed for 60fps
       } else if (b.teleportState === 'PORTAL') {
         tpImg = this.imgTp3Portal;
         tpW = 145; tpH = 240; tpX = -72; tpY = -80;
         this.ctx.shadowColor = '#d500f9';
-        this.ctx.shadowBlur = 30;
+        // shadowBlur removed for 60fps
       } else if (b.teleportState === 'LAND') {
         tpImg = this.imgTp4Land;
         tpW = 160; tpH = 226; tpX = -80; tpY = -65;
         this.ctx.shadowColor = '#aa00ff';
-        this.ctx.shadowBlur = 25;
+        // shadowBlur removed for 60fps
       }
 
       if (tpImg && tpImg.complete) {
@@ -6388,7 +7307,7 @@ class BossGame {
         this.ctx.textAlign = 'center';
         this.ctx.fillStyle = '#fff';
         this.ctx.shadowColor = '#000';
-        this.ctx.shadowBlur = 8;
+        // shadowBlur removed for 60fps
         const title = this.phase === 1 
           ? "LEET 만점자 (통상 폼)" 
           : (this.phase === 2 ? "⚡ 브레인 악셀 (각성 폼) ⚡" : (this.phase === 3 ? "🔥 브레인 + 하트 듀얼 악셀 (최강 폼) 🔥" : "👑 초월 : 트리플 악셀 (절대 심연) 👑"));
@@ -6427,7 +7346,7 @@ class BossGame {
       this.ctx.strokeStyle = 'rgba(179, 136, 255, 0.35)';
       this.ctx.lineWidth = 2;
       this.ctx.shadowColor = '#b388ff';
-      this.ctx.shadowBlur = 20;
+      // shadowBlur removed for 60fps
       this.ctx.beginPath();
       this.ctx.ellipse(0, 20, 68, 110, 0, 0, Math.PI * 2);
       this.ctx.stroke();
@@ -6449,7 +7368,7 @@ class BossGame {
       this.ctx.strokeStyle = '#00f0ff';
       this.ctx.lineWidth = 3;
       this.ctx.shadowColor = '#00e5ff';
-      this.ctx.shadowBlur = 25;
+      // shadowBlur removed for 60fps
       this.ctx.beginPath();
       this.ctx.ellipse(0, 20, 72, 115, 0, 0, Math.PI * 2);
       this.ctx.stroke();
@@ -6476,7 +7395,7 @@ class BossGame {
       // Orange Flame Arc
       this.ctx.strokeStyle = '#ff5500';
       this.ctx.shadowColor = '#ff2200';
-      this.ctx.shadowBlur = 25;
+      // shadowBlur removed for 60fps
       this.ctx.beginPath();
       this.ctx.arc(0, 20, 115, 0, Math.PI);
       this.ctx.stroke();
@@ -6484,7 +7403,7 @@ class BossGame {
       // Blue Brain Arc
       this.ctx.strokeStyle = '#00f0ff';
       this.ctx.shadowColor = '#0088ff';
-      this.ctx.shadowBlur = 25;
+      // shadowBlur removed for 60fps
       this.ctx.beginPath();
       this.ctx.arc(0, 20, 115, Math.PI, Math.PI * 2);
       this.ctx.stroke();
@@ -6498,7 +7417,7 @@ class BossGame {
       // 1. Purple Void Arc (120 deg)
       this.ctx.strokeStyle = '#d500f9';
       this.ctx.shadowColor = '#aa00ff';
-      this.ctx.shadowBlur = 30;
+      // shadowBlur removed for 60fps
       this.ctx.beginPath();
       this.ctx.arc(0, 20, 120, 0, (Math.PI * 2) / 3);
       this.ctx.stroke();
@@ -6524,7 +7443,7 @@ class BossGame {
       this.ctx.lineWidth = 6;
       this.ctx.strokeStyle = '#ffd700';
       this.ctx.shadowColor = '#ffab00';
-      this.ctx.shadowBlur = 36;
+      // shadowBlur removed for 60fps
       this.ctx.beginPath();
       this.ctx.arc(0, 20, 125, 0, Math.PI * 2);
       this.ctx.stroke();
@@ -6538,29 +7457,21 @@ class BossGame {
       this.ctx.restore();
     }
 
-    // --- B. DRAW REALISTIC FULL-BODY SPRITE (배경이 투명하게 정제된 실사 전신) ---
-    const spriteW = 130;
-    const spriteH = 222;
-    const spriteX = -65;
-    const spriteY = -70;
+    // --- B. DRAW REALISTIC FULL-BODY SPRITE (배경이 투명하게 정제된 실사 전신, Zero shadowBlur for max FPS) ---
+    let spriteW = 130;
+    let spriteH = 222;
+    let spriteX = -65;
+    let spriteY = -70;
+
+    if (this.phase === 6 && fullBodyImg && fullBodyImg.complete && fullBodyImg.height > 0) {
+      spriteH = 235;
+      spriteW = Math.round(spriteH * (fullBodyImg.width / fullBodyImg.height));
+      spriteX = -Math.round(spriteW / 2);
+      spriteY = -85;
+    }
 
     if (fullBodyImg && fullBodyImg.complete) {
-      this.ctx.save();
-      if (this.phase === 2) {
-        this.ctx.shadowColor = '#00e5ff';
-        this.ctx.shadowBlur = 16;
-      } else if (this.phase === 3) {
-        this.ctx.shadowColor = '#ff5500';
-        this.ctx.shadowBlur = 25;
-      } else if (this.phase === 4) {
-        this.ctx.shadowColor = '#d500f9';
-        this.ctx.shadowBlur = 32;
-      } else if (this.phase === 5) {
-        this.ctx.shadowColor = '#ffd700';
-        this.ctx.shadowBlur = 40;
-      }
       this.ctx.drawImage(fullBodyImg, spriteX, spriteY, spriteW, spriteH);
-      this.ctx.restore();
     }
 
     // --- C. DYNAMIC LIGHTING & PARTICLES ON TOP OF SPRITE ---
@@ -6575,7 +7486,7 @@ class BossGame {
       this.ctx.arc(1, 25.5, 28, 0, Math.PI * 2);
       this.ctx.fill();
 
-    } else if (this.phase >= 3) {
+    } else if (this.phase >= 3 && this.phase <= 5) {
       // 1. Dual Books Glow: Left Book Cyan, Right Book Molten Orange
       const dualPulse = 0.7 + Math.sin(this.time * 0.14) * 0.3;
       // Left Book: Cyan Brain
@@ -6663,7 +7574,7 @@ class BossGame {
             ? `rgba(213, 0, 249, ${et.alpha})`
             : (this.phase === 3 ? `rgba(255, 120, 0, ${et.alpha})` : `rgba(0, 240, 255, ${et.alpha})`));
         this.ctx.shadowColor = this.phase === 5 ? '#ffd700' : (this.phase === 4 ? '#d500f9' : (this.phase === 3 ? '#ff3700' : '#00f0ff'));
-        this.ctx.shadowBlur = 14;
+        // shadowBlur removed for 60fps
         this.ctx.beginPath();
         this.ctx.arc(et.x, et.y, et.size, 0, Math.PI * 2);
         this.ctx.fill();
@@ -6677,7 +7588,7 @@ class BossGame {
     this.ctx.textAlign = 'center';
     this.ctx.fillStyle = '#fff';
     this.ctx.shadowColor = '#000';
-    this.ctx.shadowBlur = 8;
+    // shadowBlur removed for 60fps
     const title = this.phase === 1 
       ? "LEET 만점자 (통상 폼)" 
       : (this.phase === 2
@@ -6697,7 +7608,7 @@ class BossGame {
       this.ctx.strokeStyle = '#00f0ff';
       this.ctx.lineWidth = 2.0;
       this.ctx.shadowColor = '#00f0ff';
-      this.ctx.shadowBlur = 10;
+      // shadowBlur removed for 60fps
 
       const r = 58 + Math.sin(this.time * 0.08) * 4;
       for (let i = 0; i < 4; i++) {
@@ -6730,33 +7641,39 @@ class BossGame {
       this.ctx.globalAlpha = 0.4;
     }
 
-    // Parry Barrier Visual
+    // Parry Barrier Visual (Zero shadowBlur)
     if (p.isParrying) {
       this.ctx.save();
+      this.ctx.strokeStyle = 'rgba(0, 240, 255, 0.35)';
+      this.ctx.lineWidth = 8;
+      this.ctx.beginPath();
+      this.ctx.arc(0, 0, p.radius + 24, 0, Math.PI * 2);
+      this.ctx.stroke();
+
       this.ctx.strokeStyle = '#00e5ff';
-      this.ctx.lineWidth = 4;
-      this.ctx.shadowColor = '#00f0ff';
-      this.ctx.shadowBlur = 20;
+      this.ctx.lineWidth = 3;
       this.ctx.beginPath();
       this.ctx.arc(0, 0, p.radius + 24, 0, Math.PI * 2);
       this.ctx.stroke();
 
       // Open Notebook Icon
-      this.ctx.font = '24px sans-serif';
+      this.ctx.font = '22px sans-serif';
       this.ctx.textAlign = 'center';
       this.ctx.textBaseline = 'middle';
       this.ctx.fillText('📖', 0, 0);
       this.ctx.restore();
     }
 
-    // Ultimate Lightning Aura
+    // Ultimate Lightning Aura (Zero shadowBlur)
     if (p.ultimateActive) {
-      this.ctx.strokeStyle = '#ffd700';
-      this.ctx.lineWidth = 3;
-      this.ctx.shadowColor = '#ffea00';
-      this.ctx.shadowBlur = 25;
+      this.ctx.strokeStyle = 'rgba(255, 234, 0, 0.35)';
+      this.ctx.lineWidth = 7;
       this.ctx.beginPath();
       this.ctx.arc(0, 0, p.radius + 12 + Math.sin(this.time * 0.2) * 4, 0, Math.PI * 2);
+      this.ctx.stroke();
+
+      this.ctx.strokeStyle = '#ffd700';
+      this.ctx.lineWidth = 2.5;
       this.ctx.stroke();
     }
 
@@ -6787,13 +7704,14 @@ class BossGame {
       this.ctx.translate(b.x, b.y);
 
       if (b.isCheckmark) {
-        // Golden Reflected Checkmark
+        // Golden Reflected Checkmark (Zero shadowBlur)
         this.ctx.font = 'bold 24px "Noto Sans KR"';
-        this.ctx.fillStyle = '#ffd700';
-        this.ctx.shadowColor = '#ffea00';
-        this.ctx.shadowBlur = 15;
+        this.ctx.strokeStyle = '#000';
+        this.ctx.lineWidth = 3;
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'middle';
+        this.ctx.strokeText('✓', 0, 0);
+        this.ctx.fillStyle = '#ffd700';
         this.ctx.fillText('✓', 0, 0);
       } else {
         // Sharp OMR Ink Projectile
@@ -6969,17 +7887,18 @@ class BossGame {
   }
 
   renderPopupTexts() {
+    this.ctx.save();
+    this.ctx.textAlign = 'center';
+    this.ctx.lineWidth = 3;
+    this.ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
     for (const tp of this.textPopups) {
-      this.ctx.save();
       this.ctx.font = `900 ${tp.size}px "Noto Sans KR"`;
-      this.ctx.fillStyle = tp.color;
       this.ctx.globalAlpha = tp.alpha;
-      this.ctx.shadowColor = '#000';
-      this.ctx.shadowBlur = 6;
-      this.ctx.textAlign = 'center';
+      this.ctx.strokeText(tp.text, tp.x, tp.y);
+      this.ctx.fillStyle = tp.color;
       this.ctx.fillText(tp.text, tp.x, tp.y);
-      this.ctx.restore();
     }
+    this.ctx.restore();
   }
 }
 
