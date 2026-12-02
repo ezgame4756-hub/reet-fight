@@ -3,6 +3,8 @@
  * Full Boss Fight Game Engine
  */
 
+const GAME_VERSION = '3.2.0';
+
 // ============================================================================
 // 1. SOUND & AUDIO SYNTHESIZER (WEB AUDIO API)
 // ============================================================================
@@ -1135,8 +1137,9 @@ class BossGame {
       patternCooldown: 150
     };
     this.perfectPunchFrame = 0;
-    this.devGodMode = true;
-    this.usedDevModeInRun = false;
+    // Admin/Creator Mode (disabled for production):
+    // this.devGodMode = false;
+    // this.usedDevModeInRun = false;
 
     // Game States: 'MENU', 'PLAYING', 'PAUSED', 'CUTSCENE', 'GAMEOVER', 'VICTORY'
     this.state = 'MENU';
@@ -1311,6 +1314,7 @@ class BossGame {
     this.initUI();
   }
 
+  /* Admin/Creator Mode (disabled for production):
   toggleDevGodMode() {
     this.devGodMode = !this.devGodMode;
     if (this.devGodMode && this.state === 'PLAYING') {
@@ -1338,6 +1342,7 @@ class BossGame {
     }
     this.addPopupText(b.x, b.y - 50, '⚡ [DEV] 페이즈 스킵!', '#00e676', 20);
   }
+  */
 
   updateCanvasSize() {
     const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
@@ -1480,15 +1485,15 @@ class BossGame {
       if (this.keybindManager.matchesEvent('pause', e)) {
         this.togglePause();
       }
-      // Secret Creator Mode: Ctrl + Shift + G (God Mode), Ctrl + Shift + K (Skip Phase / HP 1)
-      if (e.ctrlKey && e.shiftKey && e.code === 'KeyG') {
-        e.preventDefault();
-        this.toggleDevGodMode();
-      }
-      if (e.ctrlKey && e.shiftKey && e.code === 'KeyK') {
-        e.preventDefault();
-        this.devSkipPhase();
-      }
+      // Secret Creator Mode (disabled for production):
+      // if (e.ctrlKey && e.shiftKey && e.code === 'KeyG') {
+      //   e.preventDefault();
+      //   this.toggleDevGodMode();
+      // }
+      // if (e.ctrlKey && e.shiftKey && e.code === 'KeyK') {
+      //   e.preventDefault();
+      //   this.devSkipPhase();
+      // }
     });
 
     window.addEventListener('keyup', (e) => {
@@ -1696,12 +1701,24 @@ class BossGame {
       });
     }
 
+    // Joystick Scale Slider in Keybinds Modal
+    const joySlider = document.getElementById('joystick-scale-slider');
+    if (joySlider) {
+      joySlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10) || 100;
+        localStorage.setItem('LEET_BOSS_JOYSTICK_SCALE', String(val));
+        this.applyJoystickScale(val);
+      });
+    }
+
     // Reset Keybinds Defaults
     const resetKeybindsBtn = document.getElementById('btn-reset-keybinds');
     if (resetKeybindsBtn) {
       resetKeybindsBtn.addEventListener('click', () => {
         if (confirm('모든 조작키를 기본값으로 초기화하시겠습니까?')) {
           this.keybindManager.reset();
+          localStorage.removeItem('LEET_BOSS_JOYSTICK_SCALE');
+          this.applyJoystickScale(100);
           this.activeRebind = null;
           this.renderKeybindsModal();
           this.updateHUDKeybindBadges();
@@ -1719,8 +1736,7 @@ class BossGame {
       }
     });
 
-    // Secret Creator Mode Tap Trigger for Phase Skip (only when Ctrl+Shift+G is active)
-
+    /* Secret Creator Mode Tap Trigger for Phase Skip (disabled for production)
     const bossHpVal = document.getElementById('boss-hp-val');
     if (bossHpVal) {
       let bossHpTaps = 0;
@@ -1736,6 +1752,7 @@ class BossGame {
         }
       });
     }
+    */
 
     // Leaderboard (명예의 전당 랭킹) Button on Main Menu
     const rankingBtn = document.getElementById('menu-btn-ranking');
@@ -2086,7 +2103,51 @@ class BossGame {
     this.updateHUD();
     this.updateAutoAimUI();
     this.updateHUDKeybindBadges();
+    this.applyJoystickScale();
+
+    // Live Update Version Checker
+    this.latestRemoteVersion = GAME_VERSION;
+    const reloadBtn = document.getElementById('btn-update-reload');
+    const updateDismissBtn = document.getElementById('btn-update-dismiss');
+    const updateBanner = document.getElementById('update-alert-banner');
+    if (reloadBtn) {
+      reloadBtn.addEventListener('click', () => {
+        const v = encodeURIComponent(this.latestRemoteVersion || Date.now());
+        window.location.href = `${window.location.pathname}?v=${v}`;
+      });
+    }
+    if (updateDismissBtn && updateBanner) {
+      updateDismissBtn.addEventListener('click', () => {
+        updateBanner.style.display = 'none';
+      });
+    }
+    setTimeout(() => this.checkForUpdates(), 2000);
+    setInterval(() => {
+      if (this.state !== 'PLAYING' && this.state !== 'CUTSCENE') {
+        this.checkForUpdates();
+      }
+    }, 3 * 60 * 1000);
+
     this.requestFrame();
+  }
+
+  async checkForUpdates() {
+    try {
+      const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.version && data.version !== GAME_VERSION) {
+        this.latestRemoteVersion = data.version;
+        const banner = document.getElementById('update-alert-banner');
+        const text = document.getElementById('update-alert-text');
+        if (text) {
+          text.innerText = `🆕 새 업데이트(v${data.version})가 배포되었습니다! 최신 패치를 적용하려면 새로고침하세요.`;
+        }
+        if (banner) {
+          banner.style.display = 'flex';
+        }
+      }
+    } catch (e) {}
   }
 
   togglePause() {
@@ -2115,6 +2176,32 @@ class BossGame {
       if (k === 'shift' && this.keys['shift']) return true;
     }
     return false;
+  }
+
+  applyJoystickScale(explicitPct = null) {
+    const saved = explicitPct !== null ? explicitPct : parseInt(localStorage.getItem('LEET_BOSS_JOYSTICK_SCALE') || '100', 10);
+    const pct = Math.max(70, Math.min(160, isNaN(saved) ? 100 : saved));
+    const factor = pct / 100;
+
+    if (this.joystick) {
+      this.joystick.maxR = Math.round(55 * factor);
+    }
+    const base = document.getElementById('joystick-base');
+    const knob = document.getElementById('joystick-knob');
+    if (base) {
+      const bSize = Math.round(150 * factor);
+      base.style.width = `${bSize}px`;
+      base.style.height = `${bSize}px`;
+    }
+    if (knob) {
+      const kSize = Math.round(64 * factor);
+      knob.style.width = `${kSize}px`;
+      knob.style.height = `${kSize}px`;
+    }
+    const slider = document.getElementById('joystick-scale-slider');
+    const valEl = document.getElementById('joystick-scale-val');
+    if (slider) slider.value = String(pct);
+    if (valEl) valEl.innerText = `${pct}%`;
   }
 
   openKeybindsModal() {
@@ -2282,7 +2369,7 @@ class BossGame {
     this.phase = 1;
     this.battleStartTime = Date.now();
     this.battlePlayFrames = 0;
-    this.usedDevModeInRun = this.devGodMode;
+    // this.usedDevModeInRun = this.devGodMode;
     this.stats = { parries: 0 };
 
     // Reset CHEAT mode gimmick state
@@ -2595,6 +2682,7 @@ class BossGame {
 
   async submitRankingScore() {
     if (this.isVictoryRegistered) return;
+    /* Admin/Creator Mode ranking guard (disabled with admin mode):
     if (this.usedDevModeInRun || this.devGodMode) {
       const regMsg = document.getElementById('ranking-reg-msg');
       if (regMsg) {
@@ -2603,6 +2691,7 @@ class BossGame {
       }
       return;
     }
+    */
 
     const nickInput = document.getElementById('ranking-nickname-input');
     const nickname = (nickInput && nickInput.value.trim()) ? nickInput.value.trim() : '열혈수험생';
@@ -6661,10 +6750,12 @@ class BossGame {
   }
 
   playerTakeDamage(amount) {
+    /* Admin/Creator Mode invulnerability (disabled for production):
     if (this.devGodMode) {
       this.usedDevModeInRun = true;
       return;
     }
+    */
     let finalDmg = amount;
     if (this.player.ultimateActive) {
       finalDmg = amount * 0.5; // 궁 활성화 시 받는 피해 -50%
@@ -7059,19 +7150,18 @@ class BossGame {
       }
     }
 
-    // Reset registration form (lock completely if Admin/Creator Mode was used)
+    // Reset registration form
     const regBtn = document.getElementById('btn-submit-ranking');
     const regMsg = document.getElementById('ranking-reg-msg');
     const nickInput = document.getElementById('ranking-nickname-input');
-    const devBlocked = !!(this.usedDevModeInRun || this.devGodMode);
-    if (nickInput) nickInput.disabled = devBlocked;
+    // const devBlocked = !!(this.usedDevModeInRun || this.devGodMode);
+    if (nickInput) nickInput.disabled = false;
     if (regBtn) {
-      regBtn.disabled = devBlocked;
-      regBtn.innerText = devBlocked ? '🛠️ 관리자 모드 (등록 불가)' : '🚀 랭킹 등록';
+      regBtn.disabled = false;
+      regBtn.innerText = '🚀 랭킹 등록';
     }
     if (regMsg) {
-      regMsg.innerText = devBlocked ? '🛠️ 관리자 무적 모드를 사용한 기록은 랭킹에 등록할 수 없습니다.' : '';
-      if (devBlocked) regMsg.style.color = '#ffab00';
+      regMsg.innerText = '';
     }
 
     document.getElementById('victory-modal').style.display = 'flex';

@@ -10,11 +10,17 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#06080d">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3.2.0">
 </head>
 <body>
 
 <div id="game-container">
+  <!-- LIVE UPDATE REFRESH BANNER -->
+  <div id="update-alert-banner" style="display: none;">
+    <span id="update-alert-text">🆕 새로운 업데이트가 배포되었습니다! 최신 패치를 적용하려면 새로고침하세요.</span>
+    <button id="btn-update-reload" class="update-reload-btn">🔄 지금 새로고침</button>
+    <button id="btn-update-dismiss" class="update-dismiss-btn" title="닫기">✕</button>
+  </div>
   <!-- MAIN GAME CANVAS -->
   <canvas id="game-canvas"></canvas>
 
@@ -612,6 +618,14 @@
         <span style="color: #94a3b8; font-size: 12px;">(모든 설정은 현재 기기 브라우저에 실시간 자동 저장됩니다)</span>
       </div>
 
+      <div class="joystick-scale-setting">
+        <div class="joystick-scale-header">
+          <span>🕹️ 모바일 조이스틱 크기</span>
+          <span id="joystick-scale-val" style="color: #00f0ff; font-weight: 800;">100%</span>
+        </div>
+        <input type="range" id="joystick-scale-slider" min="70" max="160" step="5" value="100">
+      </div>
+
       <div class="keybinds-list" id="keybinds-list">
         <!-- Rendered dynamically by JavaScript -->
       </div>
@@ -656,7 +670,7 @@
 
 <!-- SUPABASE CLIENT & CONFIG -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-config.js"></script>
-<script src="game.js"></script>
+<script src="supabase-config.js?v=3.2.0"></script>
+<script src="game.js?v=3.2.0"></script>
 </body>
 </html>
