@@ -3,7 +3,7 @@
  * Full Boss Fight Game Engine
  */
 
-const GAME_VERSION = '3.2.0';
+const GAME_VERSION = '3.2.1';
 
 // ============================================================================
 // 1. SOUND & AUDIO SYNTHESIZER (WEB AUDIO API)
@@ -2133,7 +2133,7 @@ class BossGame {
     // Patch Notes Modal (show on load unless dismissed)
     const patchModal = document.getElementById('patch-notes-modal');
     if (patchModal) {
-      const patchKey = 'LEET_BOSS_PATCH_DISMISSED_V32';
+      const patchKey = 'LEET_BOSS_PATCH_DISMISSED_V321';
       if (localStorage.getItem(patchKey) !== 'true') {
         patchModal.style.display = 'flex';
       }
