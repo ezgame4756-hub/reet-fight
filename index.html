@@ -177,6 +177,15 @@
         </button>
       </div>
     </div>
+
+    <!-- MOBILE LAYOUT EDIT TOOLBAR (shown only while dragging mobile controls) -->
+    <div id="mobile-layout-toolbar" style="display: none;">
+      <span class="layout-edit-msg">🖐️ 조이스틱과 버튼 묶음을 드래그해 원하는 위치로 옮기세요</span>
+      <div class="layout-edit-actions">
+        <button id="btn-reset-mobile-layout" class="layout-edit-btn secondary">🔄 위치 초기화</button>
+        <button id="btn-done-mobile-layout" class="layout-edit-btn primary">✅ 배치 완료</button>
+      </div>
+    </div>
   </div>
 
   <!-- CUTSCENE LAYER -->
@@ -624,6 +633,16 @@
           <span id="joystick-scale-val" style="color: #00f0ff; font-weight: 800;">100%</span>
         </div>
         <input type="range" id="joystick-scale-slider" min="70" max="160" step="5" value="100">
+
+        <div class="joystick-scale-header" style="margin-top: 10px;">
+          <span>🔘 모바일 액션 버튼 크기</span>
+          <span id="action-btns-scale-val" style="color: #ffd700; font-weight: 800;">100%</span>
+        </div>
+        <input type="range" id="action-btns-scale-slider" min="70" max="160" step="5" value="100">
+
+        <button id="btn-edit-mobile-layout" class="modal-btn secondary" style="width: 100%; margin-top: 10px; padding: 9px 12px; font-size: 13px;">
+          🖐️ 모바일 조작 UI 위치 직접 배치하기
+        </button>
       </div>
 
       <div class="keybinds-list" id="keybinds-list">

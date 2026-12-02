@@ -1702,12 +1702,51 @@ class BossGame {
     }
 
     // Joystick Scale Slider in Keybinds Modal
+    // Joystick & Action Buttons Scale Sliders + Layout Edit in Keybinds Modal
     const joySlider = document.getElementById('joystick-scale-slider');
     if (joySlider) {
       joySlider.addEventListener('input', (e) => {
         const val = parseInt(e.target.value, 10) || 100;
-        localStorage.setItem('LEET_BOSS_JOYSTICK_SCALE', String(val));
-        this.applyJoystickScale(val);
+        const layout = this.getMobileLayout();
+        layout.joystickScale = val;
+        this.saveMobileLayout(layout);
+        this.applyMobileLayout();
+      });
+    }
+
+    const actionSlider = document.getElementById('action-btns-scale-slider');
+    if (actionSlider) {
+      actionSlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10) || 100;
+        const layout = this.getMobileLayout();
+        layout.actionScale = val;
+        this.saveMobileLayout(layout);
+        this.applyMobileLayout();
+      });
+    }
+
+    const editLayoutBtn = document.getElementById('btn-edit-mobile-layout');
+    if (editLayoutBtn) {
+      editLayoutBtn.addEventListener('click', () => {
+        this.enterMobileLayoutEditMode();
+      });
+    }
+
+    const doneLayoutBtn = document.getElementById('btn-done-mobile-layout');
+    if (doneLayoutBtn) {
+      doneLayoutBtn.addEventListener('click', () => {
+        this.exitMobileLayoutEditMode();
+      });
+    }
+
+    const resetLayoutBtn = document.getElementById('btn-reset-mobile-layout');
+    if (resetLayoutBtn) {
+      resetLayoutBtn.addEventListener('click', () => {
+        const layout = this.getMobileLayout();
+        layout.joystickPos = null;
+        layout.actionPos = null;
+        this.saveMobileLayout(layout);
+        this.applyMobileLayout();
       });
     }
 
@@ -1715,10 +1754,11 @@ class BossGame {
     const resetKeybindsBtn = document.getElementById('btn-reset-keybinds');
     if (resetKeybindsBtn) {
       resetKeybindsBtn.addEventListener('click', () => {
-        if (confirm('모든 조작키를 기본값으로 초기화하시겠습니까?')) {
+        if (confirm('모든 조작키와 모바일 UI 배치를 기본값으로 초기화하시겠습니까?')) {
           this.keybindManager.reset();
           localStorage.removeItem('LEET_BOSS_JOYSTICK_SCALE');
-          this.applyJoystickScale(100);
+          localStorage.removeItem('LEET_BOSS_MOBILE_LAYOUT_V1');
+          this.applyMobileLayout();
           this.activeRebind = null;
           this.renderKeybindsModal();
           this.updateHUDKeybindBadges();
@@ -1946,6 +1986,7 @@ class BossGame {
 
     if (joystickZone && joystickBase && joystickKnob) {
       const handleTouchStart = (e) => {
+        if (this.isEditingMobileLayout) return;
         e.preventDefault();
         if (this.audio && this.audio.ctx && this.audio.ctx.state === 'suspended') {
           this.audio.ctx.resume();
@@ -1970,6 +2011,7 @@ class BossGame {
       };
 
       const handleTouchMove = (e) => {
+        if (this.isEditingMobileLayout) return;
         e.preventDefault();
         if (!this.joystick.active) return;
         for (let i = 0; i < e.changedTouches.length; i++) {
@@ -1997,6 +2039,7 @@ class BossGame {
       };
 
       const handleTouchEnd = (e) => {
+        if (this.isEditingMobileLayout) return;
         e.preventDefault();
         if (!this.joystick.active) return;
         for (let i = 0; i < e.changedTouches.length; i++) {
@@ -2103,7 +2146,8 @@ class BossGame {
     this.updateHUD();
     this.updateAutoAimUI();
     this.updateHUDKeybindBadges();
-    this.applyJoystickScale();
+    this.applyMobileLayout();
+    this.bindMobileLayoutDrag();
 
     // Live Update Version Checker
     this.latestRemoteVersion = GAME_VERSION;
@@ -2178,30 +2222,181 @@ class BossGame {
     return false;
   }
 
+  getMobileLayout() {
+    try {
+      const raw = localStorage.getItem('LEET_BOSS_MOBILE_LAYOUT_V1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          joystickScale: parsed.joystickScale || 100,
+          actionScale: parsed.actionScale || 100,
+          joystickPos: parsed.joystickPos || null,
+          actionPos: parsed.actionPos || null
+        };
+      }
+    } catch (e) {}
+    const legacyJoy = parseInt(localStorage.getItem('LEET_BOSS_JOYSTICK_SCALE') || '100', 10);
+    return {
+      joystickScale: isNaN(legacyJoy) ? 100 : legacyJoy,
+      actionScale: 100,
+      joystickPos: null,
+      actionPos: null
+    };
+  }
+
+  saveMobileLayout(layout) {
+    try {
+      localStorage.setItem('LEET_BOSS_MOBILE_LAYOUT_V1', JSON.stringify(layout));
+    } catch (e) {}
+  }
+
   applyJoystickScale(explicitPct = null) {
-    const saved = explicitPct !== null ? explicitPct : parseInt(localStorage.getItem('LEET_BOSS_JOYSTICK_SCALE') || '100', 10);
-    const pct = Math.max(70, Math.min(160, isNaN(saved) ? 100 : saved));
-    const factor = pct / 100;
+    if (explicitPct !== null) {
+      const layout = this.getMobileLayout();
+      layout.joystickScale = explicitPct;
+      this.saveMobileLayout(layout);
+    }
+    this.applyMobileLayout();
+  }
+
+  applyMobileLayout() {
+    const layout = this.getMobileLayout();
+    const joyPct = Math.max(70, Math.min(160, layout.joystickScale || 100));
+    const actPct = Math.max(70, Math.min(160, layout.actionScale || 100));
+    const joyFactor = joyPct / 100;
+    const actFactor = actPct / 100;
 
     if (this.joystick) {
-      this.joystick.maxR = Math.round(55 * factor);
+      this.joystick.maxR = Math.round(55 * joyFactor);
     }
     const base = document.getElementById('joystick-base');
     const knob = document.getElementById('joystick-knob');
     if (base) {
-      const bSize = Math.round(150 * factor);
+      const bSize = Math.round(150 * joyFactor);
       base.style.width = `${bSize}px`;
       base.style.height = `${bSize}px`;
     }
     if (knob) {
-      const kSize = Math.round(64 * factor);
+      const kSize = Math.round(64 * joyFactor);
       knob.style.width = `${kSize}px`;
       knob.style.height = `${kSize}px`;
     }
-    const slider = document.getElementById('joystick-scale-slider');
-    const valEl = document.getElementById('joystick-scale-val');
-    if (slider) slider.value = String(pct);
-    if (valEl) valEl.innerText = `${pct}%`;
+
+    const joyZone = document.getElementById('joystick-zone');
+    if (joyZone) {
+      if (layout.joystickPos) {
+        joyZone.style.left = `${layout.joystickPos.leftPct}%`;
+        joyZone.style.top = `${layout.joystickPos.topPct}%`;
+        joyZone.style.bottom = 'auto';
+        joyZone.style.width = '42%';
+        joyZone.style.height = '46%';
+      } else {
+        joyZone.style.left = '0';
+        joyZone.style.top = 'auto';
+        joyZone.style.bottom = '0';
+        joyZone.style.width = '50%';
+        joyZone.style.height = '55%';
+      }
+    }
+
+    const actionZone = document.getElementById('action-buttons-zone');
+    if (actionZone) {
+      if (layout.actionPos) {
+        actionZone.style.left = `${layout.actionPos.leftPct}%`;
+        actionZone.style.top = `${layout.actionPos.topPct}%`;
+        actionZone.style.right = 'auto';
+        actionZone.style.bottom = 'auto';
+        actionZone.style.transformOrigin = 'top left';
+      } else {
+        actionZone.style.left = 'auto';
+        actionZone.style.top = 'auto';
+        actionZone.style.right = '25px';
+        actionZone.style.bottom = '25px';
+        actionZone.style.transformOrigin = 'bottom right';
+      }
+      actionZone.style.transform = `scale(${actFactor})`;
+    }
+
+    const joySlider = document.getElementById('joystick-scale-slider');
+    const joyVal = document.getElementById('joystick-scale-val');
+    if (joySlider) joySlider.value = String(joyPct);
+    if (joyVal) joyVal.innerText = `${joyPct}%`;
+
+    const actSlider = document.getElementById('action-btns-scale-slider');
+    const actVal = document.getElementById('action-btns-scale-val');
+    if (actSlider) actSlider.value = String(actPct);
+    if (actVal) actVal.innerText = `${actPct}%`;
+  }
+
+  enterMobileLayoutEditMode() {
+    this.isEditingMobileLayout = true;
+    const kbModal = document.getElementById('keybinds-modal');
+    if (kbModal) kbModal.style.display = 'none';
+    const mc = document.getElementById('mobile-controls');
+    if (mc) mc.classList.add('editing-layout');
+    const tb = document.getElementById('mobile-layout-toolbar');
+    if (tb) tb.style.display = 'flex';
+    this.applyMobileLayout();
+  }
+
+  exitMobileLayoutEditMode() {
+    this.isEditingMobileLayout = false;
+    const mc = document.getElementById('mobile-controls');
+    if (mc) mc.classList.remove('editing-layout');
+    const tb = document.getElementById('mobile-layout-toolbar');
+    if (tb) tb.style.display = 'none';
+    const kbModal = document.getElementById('keybinds-modal');
+    if (kbModal) kbModal.style.display = 'flex';
+  }
+
+  bindMobileLayoutDrag() {
+    const setupDrag = (elId, posKey) => {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      let dragging = false;
+      let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+      el.addEventListener('pointerdown', (e) => {
+        if (!this.isEditingMobileLayout) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dragging = true;
+        el.setPointerCapture?.(e.pointerId);
+        const rect = el.getBoundingClientRect();
+        startX = e.clientX;
+        startY = e.clientY;
+        origLeft = rect.left;
+        origTop = rect.top;
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (!dragging || !this.isEditingMobileLayout) return;
+        e.preventDefault();
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        const vw = window.innerWidth || 1;
+        const vh = window.innerHeight || 1;
+        const rect = el.getBoundingClientRect();
+        const maxLeft = Math.max(0, vw - rect.width);
+        const maxTop = Math.max(0, vh - rect.height);
+        const newLeft = Math.max(0, Math.min(maxLeft, origLeft + dx));
+        const newTop = Math.max(0, Math.min(maxTop, origTop + dy));
+        const leftPct = parseFloat(((newLeft / vw) * 100).toFixed(2));
+        const topPct = parseFloat(((newTop / vh) * 100).toFixed(2));
+
+        const layout = this.getMobileLayout();
+        layout[posKey] = { leftPct, topPct };
+        this.saveMobileLayout(layout);
+        this.applyMobileLayout();
+      });
+
+      const stopDrag = () => { dragging = false; };
+      el.addEventListener('pointerup', stopDrag);
+      el.addEventListener('pointercancel', stopDrag);
+    };
+
+    setupDrag('joystick-zone', 'joystickPos');
+    setupDrag('action-buttons-zone', 'actionPos');
   }
 
   openKeybindsModal() {

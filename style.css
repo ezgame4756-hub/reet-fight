@@ -2181,10 +2181,99 @@ body, html {
   margin-bottom: 6px;
 }
 
-#joystick-scale-slider {
+#joystick-scale-slider,
+#action-btns-scale-slider {
   width: 100%;
   accent-color: #00e5ff;
   cursor: pointer;
+}
+
+#action-btns-scale-slider {
+  accent-color: #ffd700;
+}
+
+/* Mobile Layout Edit Mode */
+#mobile-controls.editing-layout {
+  display: block !important;
+  z-index: 1250 !important;
+  background: rgba(5, 10, 20, 0.55);
+  pointer-events: auto;
+}
+
+#mobile-controls.editing-layout #joystick-zone {
+  border: 2px dashed #00e5ff;
+  background: rgba(0, 229, 255, 0.12);
+  border-radius: 18px;
+  cursor: grab;
+}
+
+#mobile-controls.editing-layout #joystick-base {
+  display: block !important;
+  left: 50% !important;
+  top: 50% !important;
+}
+
+#mobile-controls.editing-layout #action-buttons-zone {
+  border: 2px dashed #ffd700;
+  background: rgba(255, 215, 0, 0.10);
+  border-radius: 18px;
+  padding: 10px;
+  cursor: grab;
+}
+
+#mobile-controls.editing-layout #action-buttons-zone .touch-btn {
+  pointer-events: none;
+}
+
+#mobile-layout-toolbar {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1260;
+  background: rgba(12, 18, 32, 0.95);
+  border: 1.5px solid #00e5ff;
+  border-radius: 16px;
+  padding: 12px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 92vw;
+  pointer-events: auto;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.75);
+}
+
+.layout-edit-msg {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+  text-align: center;
+}
+
+.layout-edit-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.layout-edit-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.layout-edit-btn.primary {
+  background: linear-gradient(135deg, #00e5ff, #00b0ff);
+  color: #04101c;
+}
+
+.layout-edit-btn.secondary {
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  border: 1px solid #475569;
 }
 
 .lb-tab-btn.tab-cheat.active {
