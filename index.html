@@ -622,6 +622,36 @@
       </div>
     </div>
   </div>
+
+  <!-- PATCH NOTES MODAL (업데이트 공지) -->
+  <div id="patch-notes-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-content patch-notes-content">
+      <div class="patch-badge">UPDATE NOTICE · v3.2</div>
+      <div class="modal-title" style="color: #ffd700; font-size: 28px; margin-bottom: 8px;">📢 대규모 업데이트 & 밸런스 패치</div>
+      <div class="patch-notes-list">
+        <div class="patch-item">
+          <div class="patch-item-title">👁️‍🗨️ 히든 난이도 「LEET 시험?」 & Phase 6 「퍼팩트 리딩」 추가</div>
+          <div class="patch-item-desc">LEET 시험 난이도 버튼을 꾹 누르면 해금! 회상 후 궁극기 UI를 파괴하고 각성하는 최종 페이즈(집중 뒤돌려차기 카운터, 무작위/연쇄 낙뢰, 지문·거미줄·분신 패턴)</div>
+        </div>
+        <div class="patch-item">
+          <div class="patch-item-title">💉 풀악셀 & 퍼팩트 리딩 돌입 시 HP·스태미너 100% 회복</div>
+          <div class="patch-item-desc">Phase 5(브레인 풀악셀) 진입 및 Phase 6(궁극기 파편 흡수) 돌입 시 플레이어 체력과 스태미너가 100% 회복됩니다.</div>
+        </div>
+        <div class="patch-item">
+          <div class="patch-item-title">📉 브레인 풀악셀 & 퍼팩트 리딩 보스 체력 20% 너프</div>
+          <div class="patch-item-desc">브레인 풀악셀 HP 20% 감소(2,000→1,600 / LEET? 2,800→2,240), 퍼팩트 리딩 HP 20% 감소(5,600→4,480)</div>
+        </div>
+        <div class="patch-item">
+          <div class="patch-item-title">⚖️ 패링 반사 밸런스 및 「부정 시험」 기믹/모바일 전체화면 개선</div>
+          <div class="patch-item-desc">Phase 1~4 패링 반사 데미지 감소 제거, 「LEET 시험?」 풀악셀 반사 데미지 경감 절반 완화(-75%→-37.5%, 퍼팩트 리딩 -90%), 부정 시험 신규 패턴 9종, 모바일/패드 전체화면 & 100dvh 지원, 렉(shadowBlur) 대폭 개선</div>
+        </div>
+      </div>
+      <div class="modal-buttons-row" style="margin-top: 14px;">
+        <button id="btn-patch-dismiss-forever" class="modal-btn secondary">🚫 다시 보지 않기</button>
+        <button id="btn-patch-close" class="modal-btn primary">✅ 확인 (닫기)</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- SUPABASE CLIENT & CONFIG -->

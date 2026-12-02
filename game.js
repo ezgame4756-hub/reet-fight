@@ -1135,7 +1135,7 @@ class BossGame {
       patternCooldown: 150
     };
     this.perfectPunchFrame = 0;
-    this.devGodMode = false;
+    this.devGodMode = true;
     this.usedDevModeInRun = false;
 
     // Game States: 'MENU', 'PLAYING', 'PAUSED', 'CUTSCENE', 'GAMEOVER', 'VICTORY'
@@ -1480,15 +1480,15 @@ class BossGame {
       if (this.keybindManager.matchesEvent('pause', e)) {
         this.togglePause();
       }
-      // Secret Creator Mode (disabled for production deploy):
-      // if (e.ctrlKey && e.shiftKey && e.code === 'KeyG') {
-      //   e.preventDefault();
-      //   this.toggleDevGodMode();
-      // }
-      // if (e.ctrlKey && e.shiftKey && e.code === 'KeyK') {
-      //   e.preventDefault();
-      //   this.devSkipPhase();
-      // }
+      // Secret Creator Mode: Ctrl + Shift + G (God Mode), Ctrl + Shift + K (Skip Phase / HP 1)
+      if (e.ctrlKey && e.shiftKey && e.code === 'KeyG') {
+        e.preventDefault();
+        this.toggleDevGodMode();
+      }
+      if (e.ctrlKey && e.shiftKey && e.code === 'KeyK') {
+        e.preventDefault();
+        this.devSkipPhase();
+      }
     });
 
     window.addEventListener('keyup', (e) => {
@@ -2060,6 +2060,28 @@ class BossGame {
     const soundText = document.getElementById('sound-text');
     if (soundIcon) soundIcon.innerText = this.audio.isMuted ? '🔇' : '🔊';
     if (soundText) soundText.innerText = this.audio.isMuted ? '사운드: OFF' : '사운드: ON';
+
+    // Patch Notes Modal (show on load unless dismissed)
+    const patchModal = document.getElementById('patch-notes-modal');
+    if (patchModal) {
+      const patchKey = 'LEET_BOSS_PATCH_DISMISSED_V32';
+      if (localStorage.getItem(patchKey) !== 'true') {
+        patchModal.style.display = 'flex';
+      }
+      const closeBtn = document.getElementById('btn-patch-close');
+      const dismissBtn = document.getElementById('btn-patch-dismiss-forever');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+          patchModal.style.display = 'none';
+        });
+      }
+      if (dismissBtn) {
+        dismissBtn.addEventListener('click', () => {
+          localStorage.setItem(patchKey, 'true');
+          patchModal.style.display = 'none';
+        });
+      }
+    }
 
     this.updateHUD();
     this.updateAutoAimUI();
@@ -5620,7 +5642,7 @@ class BossGame {
         // Phase 5 activation
         this.phase = 5;
         this.boss.phase = 5;
-        this.boss.maxHp = this.difficulty === 'LEET_PLUS' ? 2800 : 2000;
+        this.boss.maxHp = this.difficulty === 'LEET_PLUS' ? 2240 : 1600;
         this.boss.hp = this.boss.maxHp; // Refill HP for Final Phase 5
         this.boss.isCutsceneLocked = false;
         this.boss.isTeleporting = false;
@@ -5646,6 +5668,10 @@ class BossGame {
         document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #ffd700 0%, #ffab00 50%, #ffffff 100%)';
 
         this.audio.startBGM(4);
+        this.player.hp = this.player.maxHp;
+        this.player.stamina = this.player.maxStamina;
+        this.updateHUD();
+        this.addPopupText(this.player.x, this.player.y - 35, "✨ 브레인 풀악셀 돌파 보상! 체력 100% 회복!", "#69f0ae", 22);
         this.addPopupText(this.boss.x, this.boss.y - 80, "✨👑 브레인 풀악셀 최종 강림! 👑✨", "#ffd700", 42);
       }, 2800);
     }, 2000);
@@ -5869,7 +5895,7 @@ class BossGame {
         this.phase = 6;
         this.boss.phase = 6;
         this.boss.y = this.height * 0.28;
-        this.boss.maxHp = 5600; // 2x Phase 5 HP (2800 * 2)
+        this.boss.maxHp = 4480; // 2x nerfed Phase 5 HP (2240 * 2)
         this.boss.hp = this.boss.maxHp;
         this.boss.isCutsceneLocked = false;
         this.state = 'PLAYING';
@@ -6491,8 +6517,10 @@ class BossGame {
               dmg = pb.invertReduced ? 8 : Math.max(1, Math.round(dmg * 0.25));
             } else if (this.phase === 6) {
               dmg = Math.max(1, Math.round(dmg * 0.1)); // 퍼팩트 리딩: 패링 반사 데미지 90% 감소
-            } else if ((this.difficulty === 'LEET' || this.difficulty === 'LEET_PLUS') && this.phase === 5) {
-              dmg = Math.max(1, Math.round(dmg * 0.25)); // 브레인 풀악셀: 패링 반사 데미지 75% 감소
+            } else if (this.difficulty === 'LEET_PLUS' && this.phase === 5) {
+              dmg = Math.max(1, Math.round(dmg * 0.625)); // LEET? 브레인 풀악셀: 반사 데미지 경감 절반 완화 (-75% -> -37.5%)
+            } else if (this.difficulty === 'LEET' && this.phase === 5) {
+              dmg = Math.max(1, Math.round(dmg * 0.25)); // LEET 브레인 풀악셀: 패링 반사 데미지 75% 감소
             }
           }
           if (this.difficulty === 'CHEAT' && this.cheatExam.damageBuffTimer > 0 && !pb.invertReduced) {
@@ -7031,15 +7059,19 @@ class BossGame {
       }
     }
 
-    // Reset registration form
+    // Reset registration form (lock completely if Admin/Creator Mode was used)
     const regBtn = document.getElementById('btn-submit-ranking');
     const regMsg = document.getElementById('ranking-reg-msg');
+    const nickInput = document.getElementById('ranking-nickname-input');
+    const devBlocked = !!(this.usedDevModeInRun || this.devGodMode);
+    if (nickInput) nickInput.disabled = devBlocked;
     if (regBtn) {
-      regBtn.disabled = false;
-      regBtn.innerText = '🚀 랭킹 등록';
+      regBtn.disabled = devBlocked;
+      regBtn.innerText = devBlocked ? '🛠️ 관리자 모드 (등록 불가)' : '🚀 랭킹 등록';
     }
     if (regMsg) {
-      regMsg.innerText = '';
+      regMsg.innerText = devBlocked ? '🛠️ 관리자 무적 모드를 사용한 기록은 랭킹에 등록할 수 없습니다.' : '';
+      if (devBlocked) regMsg.style.color = '#ffab00';
     }
 
     document.getElementById('victory-modal').style.display = 'flex';
