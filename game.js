@@ -1111,7 +1111,10 @@ class BossGame {
       clones: [],
       chainLeft: 0,
       chainTimer: 0,
-      patternCooldown: 150
+      patternCooldown: 150,
+      healOrb: null,
+      healOrbCooldown: 900,
+      hitHealCounter: 0
     };
     this.perfectShards = [];
     this.perfectEffects = {
@@ -1121,7 +1124,10 @@ class BossGame {
       clones: [],
       chainLeft: 0,
       chainTimer: 0,
-      patternCooldown: 150
+      patternCooldown: 150,
+      healOrb: null,
+      healOrbCooldown: 900,
+      hitHealCounter: 0
     };
     this.ultimateDisabled = false;
     this.perfectPunchActive = false;
@@ -1134,7 +1140,10 @@ class BossGame {
       clones: [],
       chainLeft: 0,
       chainTimer: 0,
-      patternCooldown: 150
+      patternCooldown: 150,
+      healOrb: null,
+      healOrbCooldown: 900,
+      hitHealCounter: 0
     };
     this.perfectPunchFrame = 0;
     // Admin/Creator Mode (disabled for production):
@@ -2654,7 +2663,10 @@ class BossGame {
       clones: [],
       chainLeft: 0,
       chainTimer: 0,
-      patternCooldown: 150
+      patternCooldown: 150,
+      healOrb: null,
+      healOrbCooldown: 900,
+      hitHealCounter: 0
     };
     this.perfectPunchFrame = 0;
     this.perfectFocus = { active: false, timer: 0, cooldown: 540, kicking: false, kickFrame: 0, kickTimer: 0 };
@@ -2667,7 +2679,10 @@ class BossGame {
       clones: [],
       chainLeft: 0,
       chainTimer: 0,
-      patternCooldown: 150
+      patternCooldown: 150,
+      healOrb: null,
+      healOrbCooldown: 900,
+      hitHealCounter: 0
     };
     this.perfectShards = [];
     this.perfectEffects = {
@@ -2677,7 +2692,10 @@ class BossGame {
       clones: [],
       chainLeft: 0,
       chainTimer: 0,
-      patternCooldown: 150
+      patternCooldown: 150,
+      healOrb: null,
+      healOrbCooldown: 900,
+      hitHealCounter: 0
     };
     this.player.knockbackVx = 0;
     this.player.knockbackVy = 0;
@@ -2781,7 +2799,10 @@ class BossGame {
       clones: [],
       chainLeft: 0,
       chainTimer: 0,
-      patternCooldown: 150
+      patternCooldown: 150,
+      healOrb: null,
+      healOrbCooldown: 900,
+      hitHealCounter: 0
     };
     const slotUlt = document.getElementById('slot-ultimate');
     if (slotUlt) slotUlt.classList.remove('shattered');
@@ -6665,6 +6686,9 @@ class BossGame {
           if (this.perfectFocus.timer <= 0) {
             this.perfectFocus.active = false;
             this.perfectFocus.cooldown = 840;
+            // 4. Focus patience heal reward (+8 HP)
+            this.player.hp = Math.min(this.player.maxHp, this.player.hp + 8);
+            this.addPopupText(this.player.x, this.player.y - 32, '🧘 집중 인내 성공! +8 HP', '#69f0ae', 20);
           }
         } else {
           this.perfectFocus.cooldown--;
@@ -6811,6 +6835,15 @@ class BossGame {
             dmg *= 3;
           }
           this.boss.hp -= dmg;
+          if (this.phase === 6 && this.perfectEffects) {
+            // 5. Steady attack safety heal (every 38 hits -> +5 HP)
+            this.perfectEffects.hitHealCounter = (this.perfectEffects.hitHealCounter || 0) + 1;
+            if (this.perfectEffects.hitHealCounter >= 38) {
+              this.perfectEffects.hitHealCounter = 0;
+              this.player.hp = Math.min(this.player.maxHp, this.player.hp + 5);
+              this.addPopupText(this.player.x, this.player.y - 28, '🩹 독해 리듬 회복! +5 HP', '#69f0ae', 19);
+            }
+          }
           if (this.difficulty === 'CHEAT' && this.cheatExam.chargeActive) {
             this.cheatExam.chargeHits++;
           }
@@ -7024,7 +7057,7 @@ class BossGame {
         // 📖 지문 전격 해체 (Horizontal passage wall with 1 safe gap)
         const gapW = 135;
         const gapX = 80 + Math.random() * Math.max(80, this.width - 160 - gapW);
-        pe.passageWalls.push({ y: -24, h: 28, vy: 4.1, gapX, gapW, hitCd: 0 });
+        pe.passageWalls.push({ y: -24, h: 28, vy: 4.1, gapX, gapW, hitCd: 0, passedHeal: false });
         this.addPopupText(b.x, b.y - 65, '📖 지문 전격 해체! 빈칸으로 통과!', '#ffffff', 22);
       } else if (pick === 1 && pe.slashLines.length === 0) {
         // 🕸️ 인과관계 거미줄 (5 warning lines across arena -> fast slash)
@@ -7073,6 +7106,13 @@ class BossGame {
           pw.hitCd = 35;
           this.playerTakeDamage(15);
         }
+      } else if (!pw.passedHeal && pw.y > p.y + p.radius) {
+        pw.passedHeal = true;
+        if (p.x >= pw.gapX && p.x <= pw.gapX + pw.gapW) {
+          // 2b. Passage gap clear heal (+5 HP)
+          p.hp = Math.min(p.maxHp, p.hp + 5);
+          this.addPopupText(p.x, p.y - 28, '📖 빈칸 통과! +5 HP', '#69f0ae', 19);
+        }
       }
       if (pw.y > this.height + 40) pe.passageWalls.splice(i, 1);
     }
@@ -7115,8 +7155,39 @@ class BossGame {
         this.createShockwave(cf.x, cf.y, '#ffffff', 320, 12);
         if (Math.hypot(p.x - cf.x, p.y - cf.y) > cf.radius && !p.isInvulnerable) {
           this.playerTakeDamage(18);
+        } else {
+          // 2a. Safe zone clear heal (+10 HP)
+          p.hp = Math.min(p.maxHp, p.hp + 10);
+          this.addPopupText(p.x, p.y - 32, '✓ 정독 성공! +10 HP', '#69f0ae', 20);
         }
         pe.contextFog = null;
+      }
+    }
+
+    // 3. Residual Ultimate Shard Heal Orb (every 16s -> +15 HP & +50% Stamina)
+    if (!pe.healOrb) {
+      pe.healOrbCooldown--;
+      if (pe.healOrbCooldown <= 0) {
+        pe.healOrbCooldown = 960; // 16s
+        pe.healOrb = {
+          x: 100 + Math.random() * Math.max(100, this.width - 200),
+          y: this.height * (0.42 + Math.random() * 0.38),
+          radius: 20,
+          timer: 480 // 8s
+        };
+      }
+    } else {
+      const ho = pe.healOrb;
+      ho.timer--;
+      if (Math.hypot(p.x - ho.x, p.y - ho.y) <= p.radius + ho.radius + 8) {
+        p.hp = Math.min(p.maxHp, p.hp + 15);
+        p.stamina = Math.min(p.maxStamina, p.stamina + 50);
+        this.audio.playParry();
+        this.createShockwave(ho.x, ho.y, '#69f0ae', 110, 8);
+        this.addPopupText(ho.x, ho.y - 25, '✨ 잔류 파편 흡수! +15 HP', '#69f0ae', 21);
+        pe.healOrb = null;
+      } else if (ho.timer <= 0) {
+        pe.healOrb = null;
       }
     }
 
@@ -7618,6 +7689,26 @@ class BossGame {
       for (const cl of pe.clones) {
         ctx.drawImage(sprite, cl.x - sw / 2, cl.y - 70, sw, sh);
       }
+      ctx.globalAlpha = 1;
+    }
+
+    // 6. Residual Ultimate Heal Orb ("✨ 파편")
+    if (pe.healOrb) {
+      const ho = pe.healOrb;
+      const bob = Math.sin(this.time * 0.12) * 4;
+      ctx.globalAlpha = ho.timer < 60 ? ho.timer / 60 : 1;
+      ctx.fillStyle = 'rgba(105, 240, 174, 0.25)';
+      ctx.strokeStyle = '#69f0ae';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(ho.x, ho.y + bob, ho.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 13px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('✨+HP', ho.x, ho.y + bob);
       ctx.globalAlpha = 1;
     }
 
