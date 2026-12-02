@@ -1101,9 +1101,39 @@ class BossGame {
       kickTimer: 0
     };
     this.perfectLightnings = [];
+    this.perfectShards = [];
+    this.perfectEffects = {
+      passageWalls: [],
+      slashLines: [],
+      contextFog: null,
+      clones: [],
+      chainLeft: 0,
+      chainTimer: 0,
+      patternCooldown: 150
+    };
+    this.perfectShards = [];
+    this.perfectEffects = {
+      passageWalls: [],
+      slashLines: [],
+      contextFog: null,
+      clones: [],
+      chainLeft: 0,
+      chainTimer: 0,
+      patternCooldown: 150
+    };
     this.ultimateDisabled = false;
     this.perfectPunchActive = false;
     this.perfectLightnings = [];
+    this.perfectShards = [];
+    this.perfectEffects = {
+      passageWalls: [],
+      slashLines: [],
+      contextFog: null,
+      clones: [],
+      chainLeft: 0,
+      chainTimer: 0,
+      patternCooldown: 150
+    };
     this.perfectPunchFrame = 0;
     this.devGodMode = false;
     this.usedDevModeInRun = false;
@@ -2312,9 +2342,39 @@ class BossGame {
     this.ultimateDisabled = false;
     this.perfectPunchActive = false;
     this.perfectLightnings = [];
+    this.perfectShards = [];
+    this.perfectEffects = {
+      passageWalls: [],
+      slashLines: [],
+      contextFog: null,
+      clones: [],
+      chainLeft: 0,
+      chainTimer: 0,
+      patternCooldown: 150
+    };
     this.perfectPunchFrame = 0;
     this.perfectFocus = { active: false, timer: 0, cooldown: 540, kicking: false, kickFrame: 0, kickTimer: 0 };
     this.perfectLightnings = [];
+    this.perfectShards = [];
+    this.perfectEffects = {
+      passageWalls: [],
+      slashLines: [],
+      contextFog: null,
+      clones: [],
+      chainLeft: 0,
+      chainTimer: 0,
+      patternCooldown: 150
+    };
+    this.perfectShards = [];
+    this.perfectEffects = {
+      passageWalls: [],
+      slashLines: [],
+      contextFog: null,
+      clones: [],
+      chainLeft: 0,
+      chainTimer: 0,
+      patternCooldown: 150
+    };
     this.player.knockbackVx = 0;
     this.player.knockbackVy = 0;
     this.player.knockbackWallHit = false;
@@ -2409,6 +2469,16 @@ class BossGame {
     this.ultimateDisabled = false;
     this.perfectPunchActive = false;
     this.perfectLightnings = [];
+    this.perfectShards = [];
+    this.perfectEffects = {
+      passageWalls: [],
+      slashLines: [],
+      contextFog: null,
+      clones: [],
+      chainLeft: 0,
+      chainTimer: 0,
+      patternCooldown: 150
+    };
     const slotUlt = document.getElementById('slot-ultimate');
     if (slotUlt) slotUlt.classList.remove('shattered');
     const touchUlt = document.getElementById('touch-btn-ult');
@@ -5727,6 +5797,22 @@ class BossGame {
                 life: 30, maxLife: 30
               });
             }
+
+            // Spawn 18 Ultimate Shards that burst out then fly to player for FULL HP heal!
+            this.perfectShards = [];
+            for (let s = 0; s < 18; s++) {
+              const ang = (Math.PI * 2 * s) / 18 + Math.random() * 0.25;
+              const spd = 5 + Math.random() * 6;
+              this.perfectShards.push({
+                x: targetX,
+                y: targetY,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                delay: 16 + Math.floor(s * 0.8),
+                color: s % 3 === 0 ? '#ffd700' : (s % 3 === 1 ? '#69f0ae' : '#ffffff'),
+                size: 6 + (s % 3) * 2
+              });
+            }
           }
         }, 650 + step * 120);
       }
@@ -5734,6 +5820,12 @@ class BossGame {
 
     // Stage 4 (7.0s): Boss returns to center & plays 4-stage Perfect Reading Awakening!
     setTimeout(() => {
+      // Ensure player is fully healed from absorbed shards if any remained
+      if (this.player.hp < this.player.maxHp) {
+        this.player.hp = this.player.maxHp;
+        this.player.stamina = this.player.maxStamina;
+        this.updateHUD();
+      }
       this.perfectPunchActive = false;
       this.boss.x = this.width / 2;
       this.boss.y = this.height * 0.44;
@@ -6324,6 +6416,9 @@ class BossGame {
         }
       }
 
+      // 5 New Phase 6 Special Patterns (Passage Walls, Web Slash, Context Fog, Chain Lightning, Clones)
+      this.updatePerfectEffects();
+
       if (b.hp <= 0) {
         b.hp = 0;
         this.triggerVictory();
@@ -6566,7 +6661,190 @@ class BossGame {
     }
   }
 
+  updatePerfectShards() {
+    if (!this.perfectShards || this.perfectShards.length === 0) return;
+    const p = this.player;
+    for (let i = this.perfectShards.length - 1; i >= 0; i--) {
+      const s = this.perfectShards[i];
+      if (s.delay > 0) {
+        s.delay--;
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vx *= 0.90;
+        s.vy *= 0.90;
+      } else {
+        const dx = p.x - s.x;
+        const dy = p.y - s.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < p.radius + 14) {
+          this.perfectShards.splice(i, 1);
+          if (this.perfectShards.length === 0) {
+            p.hp = p.maxHp;
+            p.stamina = p.maxStamina;
+            this.updateHUD();
+            this.audio.playParry();
+            this.createShockwave(p.x, p.y, '#69f0ae', 190, 10);
+            this.addPopupText(p.x, p.y - 38, '✨ 궁극기 파편 흡수! 체력 100% 회복!', '#69f0ae', 24);
+          }
+          continue;
+        }
+        const spd = 16;
+        s.x += (dx / dist) * spd;
+        s.y += (dy / dist) * spd;
+      }
+    }
+  }
+
+  updatePerfectEffects() {
+    const pe = this.perfectEffects;
+    const p = this.player;
+    const b = this.boss;
+
+    // 1. Trigger next special Phase 6 pattern every ~200 frames
+    pe.patternCooldown--;
+    if (pe.patternCooldown <= 0) {
+      pe.patternCooldown = 200;
+      const pick = Math.floor(Math.random() * 5);
+
+      if (pick === 0 && pe.passageWalls.length < 2) {
+        // 📖 지문 전격 해체 (Horizontal passage wall with 1 safe gap)
+        const gapW = 135;
+        const gapX = 80 + Math.random() * Math.max(80, this.width - 160 - gapW);
+        pe.passageWalls.push({ y: -24, h: 28, vy: 4.1, gapX, gapW, hitCd: 0 });
+        this.addPopupText(b.x, b.y - 65, '📖 지문 전격 해체! 빈칸으로 통과!', '#ffffff', 22);
+      } else if (pick === 1 && pe.slashLines.length === 0) {
+        // 🕸️ 인과관계 거미줄 (5 warning lines across arena -> fast slash)
+        for (let i = 0; i < 5; i++) {
+          const horizontal = i % 2 === 0;
+          if (horizontal) {
+            const y1 = this.height * (0.25 + Math.random() * 0.6);
+            const y2 = this.height * (0.25 + Math.random() * 0.6);
+            pe.slashLines.push({ x1: 0, y1, x2: this.width, y2, warnTimer: 65, fireTimer: 14, hit: false });
+          } else {
+            const x1 = this.width * (0.15 + Math.random() * 0.7);
+            const x2 = this.width * (0.15 + Math.random() * 0.7);
+            pe.slashLines.push({ x1, y1: 0, x2, y2: this.height, warnTimer: 65, fireTimer: 14, hit: false });
+          }
+        }
+        this.addPopupText(this.width / 2, this.height * 0.25, '🕸️ 인과관계 거미줄! 예고선 회피!', '#e0f7fa', 22);
+      } else if (pick === 2 && !pe.contextFog) {
+        // 👁️ 문맥 강제 이동 (White fog everywhere except 1 safe zone)
+        const sx = Math.max(130, Math.min(this.width - 130, 120 + Math.random() * (this.width - 240)));
+        const sy = Math.max(200, Math.min(this.height - 140, this.height * (0.42 + Math.random() * 0.36)));
+        pe.contextFog = { x: sx, y: sy, radius: 105, timer: 165 };
+        this.addPopupText(sx, sy - 115, '👁️ 문맥 강제 이동! 정답 구역으로 대시!', '#80deea', 22);
+      } else if (pick === 3 && pe.chainLeft <= 0) {
+        // ⚡ 연쇄 지문 폭발 (3x player-chasing lightning)
+        pe.chainLeft = 3;
+        pe.chainTimer = 1;
+        this.addPopupText(p.x, p.y - 45, '⚡ 연쇄 지문 낙뢰 추격!', '#ffd700', 22);
+      } else if (pe.clones.length === 0) {
+        // 💠 절대 지성 분신 (2 translucent white clones firing cross volleys)
+        pe.clones.push(
+          { x: Math.max(80, b.x - 190), y: b.y + 30, timer: 120 },
+          { x: Math.min(this.width - 80, b.x + 190), y: b.y + 30, timer: 120 }
+        );
+        this.addPopupText(b.x, b.y - 65, '💠 절대 지성 분신 출현!', '#ffffff', 22);
+      }
+    }
+
+    // Update Passage Walls
+    for (let i = pe.passageWalls.length - 1; i >= 0; i--) {
+      const pw = pe.passageWalls[i];
+      pw.y += pw.vy;
+      if (pw.hitCd > 0) pw.hitCd--;
+      if (p.y + p.radius > pw.y && p.y - p.radius < pw.y + pw.h) {
+        const inGap = p.x - p.radius * 0.5 >= pw.gapX && p.x + p.radius * 0.5 <= pw.gapX + pw.gapW;
+        if (!inGap && pw.hitCd <= 0 && !p.isInvulnerable) {
+          pw.hitCd = 35;
+          this.playerTakeDamage(15);
+        }
+      }
+      if (pw.y > this.height + 40) pe.passageWalls.splice(i, 1);
+    }
+
+    // Update Web Slash Lines
+    for (let i = pe.slashLines.length - 1; i >= 0; i--) {
+      const sl = pe.slashLines[i];
+      if (sl.warnTimer > 0) {
+        sl.warnTimer--;
+      } else {
+        if (!sl.hit && !p.isInvulnerable) {
+          // Point-to-segment distance
+          const ldx = sl.x2 - sl.x1;
+          const ldy = sl.y2 - sl.y1;
+          const lenSq = ldx * ldx + ldy * ldy || 1;
+          const t = Math.max(0, Math.min(1, ((p.x - sl.x1) * ldx + (p.y - sl.y1) * ldy) / lenSq));
+          const cx = sl.x1 + t * ldx;
+          const cy = sl.y1 + t * ldy;
+          if (Math.hypot(p.x - cx, p.y - cy) < p.radius + 8) {
+            sl.hit = true;
+            this.playerTakeDamage(16);
+          }
+        }
+        if (sl.fireTimer === 14) {
+          this.audio.playLaser();
+          this.screenShake = Math.max(this.screenShake, 8);
+        }
+        sl.fireTimer--;
+        if (sl.fireTimer <= 0) pe.slashLines.splice(i, 1);
+      }
+    }
+
+    // Update Context Fog
+    if (pe.contextFog) {
+      const cf = pe.contextFog;
+      cf.timer--;
+      if (cf.timer <= 0) {
+        this.audio.playExplosion();
+        this.screenShake = Math.max(this.screenShake, 14);
+        this.createShockwave(cf.x, cf.y, '#ffffff', 320, 12);
+        if (Math.hypot(p.x - cf.x, p.y - cf.y) > cf.radius && !p.isInvulnerable) {
+          this.playerTakeDamage(18);
+        }
+        pe.contextFog = null;
+      }
+    }
+
+    // Update Chain Lightning
+    if (pe.chainLeft > 0) {
+      pe.chainTimer--;
+      if (pe.chainTimer <= 0) {
+        pe.chainLeft--;
+        pe.chainTimer = 28; // ~0.46s apart
+        this.perfectLightnings.push({
+          x: p.x,
+          y: p.y,
+          radius: 46,
+          warnTimer: 36,
+          maxWarn: 36,
+          strikeTimer: 16,
+          struck: false
+        });
+      }
+    }
+
+    // Update Clones
+    for (let i = pe.clones.length - 1; i >= 0; i--) {
+      const cl = pe.clones[i];
+      cl.timer--;
+      if ((cl.timer === 80 || cl.timer === 40) && this.bossBullets.length < 155) {
+        const ang = Math.atan2(p.y - cl.y, p.x - cl.x);
+        for (let k = -1; k <= 1; k++) {
+          const a = ang + k * 0.2;
+          this.bossBullets.push({
+            x: cl.x, y: cl.y,
+            vx: Math.cos(a) * 6.5, vy: Math.sin(a) * 6.5,
+            radius: 8, color: '#e0f7fa', glow: '#ffffff', type: 'normal'
+          });
+        }
+      }
+      if (cl.timer <= 0) pe.clones.splice(i, 1);
+    }
+  }
+
   updateParticles() {
+    this.updatePerfectShards();
     // Particles (cap to 100 for zero lag)
     if (this.particles.length > 100) {
       this.particles.splice(0, this.particles.length - 100);
@@ -6857,6 +7135,9 @@ class BossGame {
     // Phase 6: Random Lightning Warnings & Strikes
     this.renderPerfectLightnings();
 
+    // Phase 6: Ultimate Shards & 5 Special Patterns
+    this.renderPerfectEffects();
+
     // Teleport Destination Warning (Red Exclamation Mark & Contracting Ring)
     this.renderTeleportLandingWarning();
 
@@ -6930,6 +7211,99 @@ class BossGame {
         ctx.globalAlpha = 1;
       }
     }
+    ctx.restore();
+  }
+
+  renderPerfectEffects() {
+    const ctx = this.ctx;
+
+    // 1. Ultimate Shards flying to player (during Cutscene / Stage 3-4)
+    if (this.perfectShards && this.perfectShards.length > 0) {
+      ctx.save();
+      for (const s of this.perfectShards) {
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    if (this.phase !== 6 || !this.perfectEffects) return;
+    const pe = this.perfectEffects;
+    ctx.save();
+
+    // 2. Context Fog ("👁️ 문맥 강제 이동")
+    if (pe.contextFog) {
+      const cf = pe.contextFog;
+      // Draw safe circle clearly + dim outer danger border
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.fillStyle = 'rgba(0, 230, 118, 0.18)';
+      ctx.strokeStyle = '#69f0ae';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cf.x, cf.y, cf.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 15px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#69f0ae';
+      ctx.fillText(`✓ 정답 구역 (${(cf.timer / 60).toFixed(1)}s)`, cf.x, cf.y);
+    }
+
+    // 3. Passage Walls ("📖 지문 전격 해체")
+    for (const pw of pe.passageWalls) {
+      ctx.fillStyle = 'rgba(224, 247, 250, 0.85)';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      if (pw.gapX > 0) {
+        ctx.fillRect(0, pw.y, pw.gapX, pw.h);
+        ctx.strokeRect(0, pw.y, pw.gapX, pw.h);
+      }
+      const rightStart = pw.gapX + pw.gapW;
+      if (rightStart < this.width) {
+        ctx.fillRect(rightStart, pw.y, this.width - rightStart, pw.h);
+        ctx.strokeRect(rightStart, pw.y, this.width - rightStart, pw.h);
+      }
+      ctx.font = 'bold 13px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#0d1b2a';
+      if (pw.gapX > 60) ctx.fillText('전제 · 반론', pw.gapX / 2, pw.y + pw.h / 2);
+      if (this.width - rightStart > 60) ctx.fillText('논지 · 추론', rightStart + (this.width - rightStart) / 2, pw.y + pw.h / 2);
+      ctx.fillStyle = '#69f0ae';
+      ctx.fillText('▼ 빈칸 ▼', pw.gapX + pw.gapW / 2, pw.y + pw.h / 2);
+    }
+
+    // 4. Web Slash Lines ("🕸️ 인과관계 거미줄")
+    for (const sl of pe.slashLines) {
+      ctx.beginPath();
+      ctx.moveTo(sl.x1, sl.y1);
+      ctx.lineTo(sl.x2, sl.y2);
+      if (sl.warnTimer > 0) {
+        ctx.strokeStyle = 'rgba(255, 82, 82, 0.65)';
+        ctx.lineWidth = 2;
+      } else {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 10;
+      }
+      ctx.stroke();
+    }
+
+    // 5. Boss Clones ("💠 절대 지성 분신")
+    if (pe.clones.length > 0 && this.imgPerfect[3] && this.imgPerfect[3].complete) {
+      const sprite = this.imgPerfect[3];
+      const sh = 190;
+      const sw = Math.round(sh * (sprite.width / sprite.height));
+      ctx.globalAlpha = 0.55;
+      for (const cl of pe.clones) {
+        ctx.drawImage(sprite, cl.x - sw / 2, cl.y - 70, sw, sh);
+      }
+      ctx.globalAlpha = 1;
+    }
+
     ctx.restore();
   }
 
