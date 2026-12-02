@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#06080d">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=3.2.1">
+  <link rel="stylesheet" href="style.css?v=3.3.0">
 </head>
 <body>
 
@@ -214,7 +214,7 @@
         <div class="domain-cinematic-card">
           <div class="domain-border-glow"></div>
           <div class="domain-img-wrapper">
-            <img src="assets/brain_accel_motion.webp" alt="브레인 악셀 영역 전개 모션" class="domain-boss-img">
+            <img src="assets/cutscenes/brain_accel_motion.webp" alt="브레인 악셀 영역 전개 모션" class="domain-boss-img">
             <!-- 실시간 오버레이 광원 및 푸른 안광 이펙트 -->
             <div class="domain-eye-blaze"></div>
             <div class="domain-lightning-arcs"></div>
@@ -248,7 +248,7 @@
         <!-- Center Collapsing Boss Zone -->
         <div class="cutscene-center-zone">
           <div class="collapse-boss-wrap">
-            <img src="assets/boss_fullbody_phase2.png" alt="쓰러지는 보스" class="collapse-boss-img" id="collapse-boss-actor">
+            <img src="assets/boss/boss_fullbody_phase2.png" alt="쓰러지는 보스" class="collapse-boss-img" id="collapse-boss-actor">
             <div class="collapse-eye-extinguish"></div>
           </div>
         </div>
@@ -280,7 +280,7 @@
         <!-- Center Dynamic Boss Zoom & Pose Zone (중앙 전신 포즈 구역) -->
         <div class="cutscene-center-zone">
           <div class="cutscene-boss-zoom-wrap heart-zoom">
-            <img src="assets/heart_accel_motion.webp" alt="하트 악셀 부활 포즈 모션" class="cutscene-dynamic-boss heart-flame-boss">
+            <img src="assets/cutscenes/heart_accel_motion.webp" alt="하트 악셀 부활 포즈 모션" class="cutscene-dynamic-boss heart-flame-boss">
             <div class="dual-energy-flare"></div>
           </div>
         </div>
@@ -312,7 +312,7 @@
       <!-- Center Dynamic Triple Aura Boss Zone -->
       <div class="cutscene-center-zone">
         <div class="cutscene-boss-zoom-wrap triple-zoom">
-          <img src="assets/triple_accel_motion.webp" alt="트리플 악셀 초월 포즈 모션" class="cutscene-dynamic-boss triple-flame-boss">
+          <img src="assets/cutscenes/triple_accel_motion.webp" alt="트리플 악셀 초월 포즈 모션" class="cutscene-dynamic-boss triple-flame-boss">
           <div class="triple-energy-flare"></div>
         </div>
       </div>
@@ -344,7 +344,7 @@
       <!-- Center Dynamic Golden Aura Boss Zone -->
       <div class="cutscene-center-zone">
         <div class="cutscene-boss-zoom-wrap triple-zoom">
-          <img src="assets/golden_accel_motion.webp" alt="브레인 풀악셀 황금빛 초월 포즈" class="cutscene-dynamic-boss golden-flame-boss">
+          <img src="assets/cutscenes/golden_accel_motion.webp" alt="브레인 풀악셀 황금빛 초월 포즈" class="cutscene-dynamic-boss golden-flame-boss">
           <div class="golden-energy-flare"></div>
         </div>
       </div>
@@ -360,7 +360,7 @@
 
     <!-- PERFECT READING FLASHBACK CUTSCENE (LEET 시험? 5페이즈 격파 -> 회상 & 분노 -> 궁극기 파괴) -->
     <div id="perfect-flashback-cutscene" class="cutscene-stage" style="display: none;">
-      <img id="flashback-img" src="assets/flashback_1.jpg" alt="회상 연출">
+      <img id="flashback-img" src="assets/perfect_reading/flashback_1.jpg" alt="회상 연출">
       <div class="flashback-vignette"></div>
       <div id="flashback-mockeries"></div>
       <div id="flashback-subtitle" class="flashback-subtitle"></div>
@@ -383,15 +383,15 @@
     <!-- BOSS PREVIEW SHOWCASE -->
     <div class="portraits-preview">
       <div class="preview-card" data-phase="1">
-        <img src="assets/boss_fullbody.png" alt="1페이즈 통상 리트냥이">
+        <img src="assets/boss/boss_fullbody.png" alt="1페이즈 통상 리트냥이">
         <span class="preview-label">통상 폼 (LEET 만점자)</span>
       </div>
       <div class="preview-card highlight" data-phase="2">
-        <img src="assets/brain_accel_motion.webp" alt="2페이즈 브레인 악셀 라이브 모션">
+        <img src="assets/cutscenes/brain_accel_motion.webp" alt="2페이즈 브레인 악셀 라이브 모션">
         <span class="preview-label">각성 폼 (브레인 악셀)</span>
       </div>
       <div class="preview-card" data-phase="3">
-        <img src="assets/heart_accel_motion.webp" alt="3페이즈 듀얼 악셀 라이브 모션">
+        <img src="assets/cutscenes/heart_accel_motion.webp" alt="3페이즈 듀얼 악셀 라이브 모션">
         <span class="preview-label">최강 폼 (듀얼 악셀)</span>
       </div>
     </div>
@@ -659,9 +659,13 @@
   <!-- PATCH NOTES MODAL (업데이트 공지) -->
   <div id="patch-notes-modal" class="modal-overlay" style="display: none;">
     <div class="modal-content patch-notes-content">
-      <div class="patch-badge">UPDATE NOTICE · v3.2.1</div>
+      <div class="patch-badge">UPDATE NOTICE · v3.3.0</div>
       <div class="modal-title" style="color: #ffd700; font-size: 28px; margin-bottom: 8px;">📢 대규모 업데이트 & 밸런스 패치</div>
       <div class="patch-notes-list">
+        <div class="patch-item">
+          <div class="patch-item-title">🔥 Phase 6 「퍼팩트 리딩」 50% 이하 『최종 독해』 추가</div>
+          <div class="patch-item-desc">체력 50% 이하 돌입 시 기본 탄환 수는 줄어드는 대신 탄막·레이저 1회 벽 반사(도탄), 3분할 정답 소거, 8방향 X/+ 대참격, 연쇄 낙뢰+도탄 복합 패턴이 해금됩니다.</div>
+        </div>
         <div class="patch-item">
           <div class="patch-item-title">👁️‍🗨️ 히든 난이도 「LEET 시험?」 & Phase 6 「퍼팩트 리딩」 추가</div>
           <div class="patch-item-desc">LEET 시험 난이도 버튼을 꾹 누르면 해금! 회상 후 궁극기 UI를 파괴하고 각성하는 최종 페이즈(집중 뒤돌려차기 카운터, 무작위/연쇄 낙뢰, 지문·거미줄·분신 패턴)</div>
@@ -697,7 +701,7 @@
 
 <!-- SUPABASE CLIENT & CONFIG -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-config.js?v=3.2.1"></script>
-<script src="game.js?v=3.2.1"></script>
+<script src="supabase-config.js?v=3.3.0"></script>
+<script src="game.js?v=3.3.0"></script>
 </body>
 </html>

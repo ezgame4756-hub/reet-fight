@@ -3,7 +3,7 @@
  * Full Boss Fight Game Engine
  */
 
-const GAME_VERSION = '3.2.1';
+const GAME_VERSION = '3.3.0';
 
 // ============================================================================
 // 1. SOUND & AUDIO SYNTHESIZER (WEB AUDIO API)
@@ -1013,85 +1013,85 @@ class BossGame {
 
     // Assets
     this.imgPhase1 = new Image();
-    this.imgPhase1.src = 'assets/boss_phase1.jpg';
+    this.imgPhase1.src = 'assets/boss/boss_phase1.jpg';
     this.imgPhase2 = new Image();
-    this.imgPhase2.src = 'assets/boss_phase2.jpg';
+    this.imgPhase2.src = 'assets/boss/boss_phase2.jpg';
 
     // Full Body Realistic Cutout Assets (배경이 정밀하게 잘린 고해상도 실사 전신)
     this.imgFullBodyP1 = new Image();
-    this.imgFullBodyP1.src = 'assets/boss_fullbody.png';
+    this.imgFullBodyP1.src = 'assets/boss/boss_fullbody.png';
     this.imgFullBodyP2 = new Image();
-    this.imgFullBodyP2.src = 'assets/boss_fullbody_phase2.png';
+    this.imgFullBodyP2.src = 'assets/boss/boss_fullbody_phase2.png';
     this.imgFullBodyP3 = new Image();
-    this.imgFullBodyP3.src = 'assets/boss_fullbody_phase3.png';
+    this.imgFullBodyP3.src = 'assets/boss/boss_fullbody_phase3.png';
 
     // Teleport Action Motion Sprites (순간이동 딜레이 모션 4단 스프라이트)
     this.imgTp1Charge = new Image();
-    this.imgTp1Charge.src = 'assets/boss_tp_1_charge.png';
+    this.imgTp1Charge.src = 'assets/teleport/boss_tp_1_charge.png';
     this.imgTp2Dissolve = new Image();
-    this.imgTp2Dissolve.src = 'assets/boss_tp_2_dissolve.png';
+    this.imgTp2Dissolve.src = 'assets/teleport/boss_tp_2_dissolve.png';
     this.imgTp3Portal = new Image();
-    this.imgTp3Portal.src = 'assets/boss_tp_3_portal.png';
+    this.imgTp3Portal.src = 'assets/teleport/boss_tp_3_portal.png';
     this.imgTp4Land = new Image();
-    this.imgTp4Land.src = 'assets/boss_tp_4_land.png';
+    this.imgTp4Land.src = 'assets/teleport/boss_tp_4_land.png';
 
     // Brain Accel 4-Stage Motion Sprites (브레인 악셀 컷씬 전 4단 모션)
     this.imgBrain1 = new Image();
-    this.imgBrain1.src = 'assets/boss_brain_1.png';
+    this.imgBrain1.src = 'assets/awakening/boss_brain_1.png';
     this.imgBrain2 = new Image();
-    this.imgBrain2.src = 'assets/boss_brain_2.png';
+    this.imgBrain2.src = 'assets/awakening/boss_brain_2.png';
     this.imgBrain3 = new Image();
-    this.imgBrain3.src = 'assets/boss_brain_3.png';
+    this.imgBrain3.src = 'assets/awakening/boss_brain_3.png';
     this.imgBrain4 = new Image();
-    this.imgBrain4.src = 'assets/boss_brain_4.png';
+    this.imgBrain4.src = 'assets/awakening/boss_brain_4.png';
 
     // Heart Accel 4-Stage Motion Sprites (하트 악셀 컷씬 전 4단 모션)
     this.imgHeart1 = new Image();
-    this.imgHeart1.src = 'assets/boss_heart_1.png';
+    this.imgHeart1.src = 'assets/awakening/boss_heart_1.png';
     this.imgHeart2 = new Image();
-    this.imgHeart2.src = 'assets/boss_heart_2.png';
+    this.imgHeart2.src = 'assets/awakening/boss_heart_2.png';
     this.imgHeart3 = new Image();
-    this.imgHeart3.src = 'assets/boss_heart_3.png';
+    this.imgHeart3.src = 'assets/awakening/boss_heart_3.png';
     this.imgHeart4 = new Image();
-    this.imgHeart4.src = 'assets/boss_heart_4.png';
+    this.imgHeart4.src = 'assets/awakening/boss_heart_4.png';
 
     // Triple Accel 4-Stage Motion Sprites (트리플 악셀 컷씬 전 4단 모션)
     this.imgTriple1 = new Image();
-    this.imgTriple1.src = 'assets/boss_triple_1.png';
+    this.imgTriple1.src = 'assets/awakening/boss_triple_1.png';
     this.imgTriple2 = new Image();
-    this.imgTriple2.src = 'assets/boss_triple_2.png';
+    this.imgTriple2.src = 'assets/awakening/boss_triple_2.png';
     this.imgTriple3 = new Image();
-    this.imgTriple3.src = 'assets/boss_triple_3.png';
+    this.imgTriple3.src = 'assets/awakening/boss_triple_3.png';
     this.imgTriple4 = new Image();
-    this.imgTriple4.src = 'assets/boss_triple_4.png';
+    this.imgTriple4.src = 'assets/awakening/boss_triple_4.png';
 
     // Golden Brain Full Accel 4-Stage Motion Sprites (브레인 풀악셀 컷씬 전 황금빛 4단 모션)
     this.imgGolden1 = new Image();
-    this.imgGolden1.src = 'assets/boss_golden_1.png';
+    this.imgGolden1.src = 'assets/awakening/boss_golden_1.png';
     this.imgGolden2 = new Image();
-    this.imgGolden2.src = 'assets/boss_golden_2.png';
+    this.imgGolden2.src = 'assets/awakening/boss_golden_2.png';
     this.imgGolden3 = new Image();
-    this.imgGolden3.src = 'assets/boss_golden_3.png';
+    this.imgGolden3.src = 'assets/awakening/boss_golden_3.png';
     this.imgGolden4 = new Image();
-    this.imgGolden4.src = 'assets/boss_golden_4.png';
+    this.imgGolden4.src = 'assets/awakening/boss_golden_4.png';
 
     // Phase 6: Perfect Reading & Punch Shatter Sprites
     this.imgPerfect = [];
     for (let i = 1; i <= 4; i++) {
       const img = new Image();
-      img.src = `assets/boss_perfect_${i}.png`;
+      img.src = `assets/perfect_reading/boss_perfect_${i}.png`;
       this.imgPerfect.push(img);
     }
     this.imgPunch = [];
     for (let i = 1; i <= 10; i++) {
       const img = new Image();
-      img.src = `assets/boss_punch_${i}.png`;
+      img.src = `assets/perfect_reading/boss_punch_${i}.png`;
       this.imgPunch.push(img);
     }
     this.imgKick = [];
     for (let i = 1; i <= 5; i++) {
       const img = new Image();
-      img.src = `assets/boss_kick_${i}.png`;
+      img.src = `assets/perfect_reading/boss_kick_${i}.png`;
       this.imgKick.push(img);
     }
     this.perfectFocus = {
@@ -1114,8 +1114,10 @@ class BossGame {
       patternCooldown: 150,
       healOrb: null,
       healOrbCooldown: 900,
-      hitHealCounter: 0
+      hitHealCounter: 0,
+      finalSplitZone: null
     };
+    this.perfectFinalMode = false;
     this.perfectShards = [];
     this.perfectEffects = {
       passageWalls: [],
@@ -1127,12 +1129,15 @@ class BossGame {
       patternCooldown: 150,
       healOrb: null,
       healOrbCooldown: 900,
-      hitHealCounter: 0
+      hitHealCounter: 0,
+      finalSplitZone: null
     };
+    this.perfectFinalMode = false;
     this.ultimateDisabled = false;
     this.perfectPunchActive = false;
     this.perfectLightnings = [];
     this.perfectShards = [];
+    this.perfectFinalMode = false;
     this.perfectEffects = {
       passageWalls: [],
       slashLines: [],
@@ -1143,8 +1148,10 @@ class BossGame {
       patternCooldown: 150,
       healOrb: null,
       healOrbCooldown: 900,
-      hitHealCounter: 0
+      hitHealCounter: 0,
+      finalSplitZone: null
     };
+    this.perfectFinalMode = false;
     this.perfectPunchFrame = 0;
     // Admin/Creator Mode (disabled for production):
     // this.devGodMode = false;
@@ -2133,7 +2140,7 @@ class BossGame {
     // Patch Notes Modal (show on load unless dismissed)
     const patchModal = document.getElementById('patch-notes-modal');
     if (patchModal) {
-      const patchKey = 'LEET_BOSS_PATCH_DISMISSED_V321';
+      const patchKey = 'LEET_BOSS_PATCH_DISMISSED_V330';
       if (localStorage.getItem(patchKey) !== 'true') {
         patchModal.style.display = 'flex';
       }
@@ -2179,7 +2186,7 @@ class BossGame {
       if (this.state !== 'PLAYING' && this.state !== 'CUTSCENE') {
         this.checkForUpdates();
       }
-    }, 3 * 60 * 1000);
+    }, 60 * 1000);
 
     this.requestFrame();
   }
@@ -2656,6 +2663,7 @@ class BossGame {
     this.perfectPunchActive = false;
     this.perfectLightnings = [];
     this.perfectShards = [];
+    this.perfectFinalMode = false;
     this.perfectEffects = {
       passageWalls: [],
       slashLines: [],
@@ -2666,8 +2674,10 @@ class BossGame {
       patternCooldown: 150,
       healOrb: null,
       healOrbCooldown: 900,
-      hitHealCounter: 0
+      hitHealCounter: 0,
+      finalSplitZone: null
     };
+    this.perfectFinalMode = false;
     this.perfectPunchFrame = 0;
     this.perfectFocus = { active: false, timer: 0, cooldown: 540, kicking: false, kickFrame: 0, kickTimer: 0 };
     this.perfectLightnings = [];
@@ -2682,8 +2692,10 @@ class BossGame {
       patternCooldown: 150,
       healOrb: null,
       healOrbCooldown: 900,
-      hitHealCounter: 0
+      hitHealCounter: 0,
+      finalSplitZone: null
     };
+    this.perfectFinalMode = false;
     this.perfectShards = [];
     this.perfectEffects = {
       passageWalls: [],
@@ -2695,8 +2707,10 @@ class BossGame {
       patternCooldown: 150,
       healOrb: null,
       healOrbCooldown: 900,
-      hitHealCounter: 0
+      hitHealCounter: 0,
+      finalSplitZone: null
     };
+    this.perfectFinalMode = false;
     this.player.knockbackVx = 0;
     this.player.knockbackVy = 0;
     this.player.knockbackWallHit = false;
@@ -2792,6 +2806,7 @@ class BossGame {
     this.perfectPunchActive = false;
     this.perfectLightnings = [];
     this.perfectShards = [];
+    this.perfectFinalMode = false;
     this.perfectEffects = {
       passageWalls: [],
       slashLines: [],
@@ -2802,8 +2817,10 @@ class BossGame {
       patternCooldown: 150,
       healOrb: null,
       healOrbCooldown: 900,
-      hitHealCounter: 0
+      hitHealCounter: 0,
+      finalSplitZone: null
     };
+    this.perfectFinalMode = false;
     const slotUlt = document.getElementById('slot-ultimate');
     if (slotUlt) slotUlt.classList.remove('shattered');
     const touchUlt = document.getElementById('touch-btn-ult');
@@ -3724,73 +3741,81 @@ class BossGame {
 
   bossAttackPhase6() {
     // FINAL PHASE 6: PERFECT READING (절대지성 각성 · 궁극기 파괴 상태)
-    const cycle = Math.floor(this.time / 50) % 4;
-    const subTick = this.time % 50;
+    const isFinal = !!this.perfectFinalMode;
+    const cycle = Math.floor(this.time / (isFinal ? 44 : 50)) % 4;
+    const subTick = this.time % (isFinal ? 44 : 50);
     const b = this.boss;
     const p = this.player;
+    const bounce = isFinal ? 1 : 0;
 
     if (this.bossBullets.length >= 165) return;
 
-    // Periodic White-Silver Perfect Reading Pulse (every 90f)
+    // Periodic White-Silver Perfect Reading Pulse (every 90f; fewer bullets in Final Mode, 1 wall bounce)
     if (this.time % 90 === 0) {
       this.audio.playHeartBeat();
       this.screenShake = 12;
-      this.createShockwave(b.x, b.y, '#ffffff', 420, 8);
-      this.addPopupText(b.x, b.y - 80, '📖 퍼팩트 리딩: 완전 독해!', '#ffffff', 26);
+      this.createShockwave(b.x, b.y, isFinal ? '#ff8a80' : '#ffffff', 420, 8);
+      this.addPopupText(b.x, b.y - 80, isFinal ? '📖 최종 독해: 도탄 파동!' : '📖 퍼팩트 리딩: 완전 독해!', isFinal ? '#ff8a80' : '#ffffff', 26);
 
-      const count = 18;
+      const count = isFinal ? 10 : 18;
+      const spd = isFinal ? 6.1 : 5.6;
       for (let i = 0; i < count; i++) {
         const a = (Math.PI * 2 * i) / count + this.time * 0.02;
         this.bossBullets.push({
           x: b.x,
           y: b.y + b.hoverHeight,
-          vx: Math.cos(a) * 5.6,
-          vy: Math.sin(a) * 5.6,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
           radius: 9,
           color: i % 2 === 0 ? '#ffffff' : '#b0bec5',
           glow: '#e0f7fa',
+          bouncesLeft: bounce,
           type: 'normal'
         });
       }
     }
 
-    // Pattern 1 (Cycle 0): 4-Arm Rotating White Rune Spiral + Aimed Shot
-    if (cycle === 0 && subTick % 8 === 0) {
+    // Pattern 1 (Cycle 0): Rotating White Rune Spiral (4 arms -> 2 symmetric arms in Final Mode + bounce)
+    if (cycle === 0 && subTick % (isFinal ? 10 : 8) === 0) {
       this.audio.playBossShoot();
       const baseAngle = this.time * 0.14;
-      for (let arm = 0; arm < 4; arm++) {
-        const a = baseAngle + (arm * Math.PI) / 2;
+      const arms = isFinal ? 2 : 4;
+      for (let arm = 0; arm < arms; arm++) {
+        const a = baseAngle + (arm * Math.PI * 2) / arms;
         this.bossBullets.push({
           x: b.x,
           y: b.y + b.hoverHeight,
-          vx: Math.cos(a) * 5.8,
-          vy: Math.sin(a) * 5.8,
+          vx: Math.cos(a) * (isFinal ? 6.0 : 5.8),
+          vy: Math.sin(a) * (isFinal ? 6.0 : 5.8),
           radius: 8,
           color: arm % 2 === 0 ? '#ffffff' : '#80deea',
           glow: '#ffffff',
+          bouncesLeft: bounce,
           type: 'normal'
         });
       }
-      if (subTick === 24) {
+      if (subTick === 20 || subTick === 24) {
         const aim = Math.atan2(p.y - (b.y + b.hoverHeight), p.x - b.x);
-        for (let k = -1; k <= 1; k++) {
+        const offsets = isFinal ? [-0.14, 0.14] : [-0.18, 0, 0.18];
+        for (const off of offsets) {
           this.bossBullets.push({
             x: b.x, y: b.y + b.hoverHeight,
-            vx: Math.cos(aim + k * 0.18) * 7.6,
-            vy: Math.sin(aim + k * 0.18) * 7.6,
-            radius: 10, color: '#ffffff', glow: '#00e5ff', type: 'meteor'
+            vx: Math.cos(aim + off) * 7.6,
+            vy: Math.sin(aim + off) * 7.6,
+            radius: 10, color: '#ffffff', glow: '#00e5ff', bouncesLeft: bounce, type: 'meteor'
           });
         }
       }
     }
 
-    // Pattern 2 (Cycle 1): Sequential Multi-Laser Surveillance Cameras + Dual-Side Pincer
+    // Pattern 2 (Cycle 1): Sequential Multi-Laser Surveillance Cameras (2 reflected lasers in Final Mode!)
     if (cycle === 1) {
-      if ((subTick === 6 || subTick === 16 || subTick === 26 || subTick === 36) && this.surveillanceCameras.length < 8) {
-        if (subTick === 6) {
-          this.addPopupText(b.x, b.y - 65, '🔦 순차 정밀 레이저 조준!', '#ffffff', 22);
+      const fireTicks = isFinal ? [8, 24] : [6, 16, 26, 36];
+      if (fireTicks.includes(subTick) && this.surveillanceCameras.length < 8) {
+        if (subTick === fireTicks[0]) {
+          this.addPopupText(b.x, b.y - 65, isFinal ? '🔦 반사 정밀 레이저 전개!' : '🔦 순차 정밀 레이저 조준!', isFinal ? '#ff8a80' : '#ffffff', 22);
         }
-        const idx = Math.floor((subTick - 6) / 10);
+        const idx = fireTicks.indexOf(subTick);
         const camPositions = [
           { x: Math.max(70, this.width * 0.16), y: Math.max(110, this.height * 0.24) },
           { x: Math.min(this.width - 70, this.width * 0.84), y: Math.max(110, this.height * 0.24) },
@@ -3802,23 +3827,24 @@ class BossGame {
       }
       if (subTick % 16 === 0) {
         const ang = Math.atan2(p.y - (b.y + b.hoverHeight), p.x - b.x);
-        for (let k = -2; k <= 2; k++) {
-          const a = ang + k * 0.16;
+        const fan = isFinal ? [-1, 0, 1] : [-2, -1, 0, 1, 2];
+        for (const k of fan) {
+          const a = ang + k * 0.18;
           this.bossBullets.push({
             x: b.x, y: b.y + b.hoverHeight,
             vx: Math.cos(a) * 7.2, vy: Math.sin(a) * 7.2,
-            radius: 9, color: '#ffffff', glow: '#b0bec5', type: 'normal'
+            radius: 9, color: '#ffffff', glow: '#b0bec5', bouncesLeft: bounce, type: 'normal'
           });
         }
       }
     }
 
-    // Pattern 3 (Cycle 2): Pause-and-Snap Homing "정답 추적탄"
+    // Pattern 3 (Cycle 2): Pause-and-Snap Homing "정답 추적탄" (5 -> 3 in Final Mode)
     if (cycle === 2 && subTick === 12) {
       this.addPopupText(b.x, b.y - 65, '⚡ 필연적 귀결: 추론 추적!', '#e0f7fa', 20);
-      const count = 5;
+      const count = isFinal ? 3 : 5;
       for (let i = 0; i < count; i++) {
-        const a = Math.PI * 0.2 + (i / (count - 1)) * Math.PI * 0.6;
+        const a = Math.PI * 0.2 + (i / Math.max(1, count - 1)) * Math.PI * 0.6;
         this.bossBullets.push({
           x: b.x,
           y: b.y + b.hoverHeight,
@@ -3830,6 +3856,7 @@ class BossGame {
           type: 'boomerang',
           boomState: 'OUT',
           boomTimer: 30,
+          bouncesLeft: bounce,
           turnSign: (i % 2 === 0 ? 1 : -1) * 0.4
         });
       }
@@ -3844,19 +3871,20 @@ class BossGame {
         this.teleportBossTo(destX, destY, () => {
           this.addPopupText(b.x, b.y - 70, '📖 절대 독해 섬광!', '#ffffff', 24);
           const aim = Math.atan2(p.y - b.y, p.x - b.x);
-          for (let k = -3; k <= 3; k++) {
-            const a = aim + k * 0.13;
+          const half = isFinal ? 2 : 3;
+          for (let k = -half; k <= half; k++) {
+            const a = aim + k * 0.14;
             this.bossBullets.push({
               x: b.x, y: b.y,
               vx: Math.cos(a) * 9.5, vy: Math.sin(a) * 9.5,
-              radius: 9, color: '#ffffff', glow: '#80deea', type: 'normal'
+              radius: 9, color: '#ffffff', glow: '#80deea', bouncesLeft: bounce, type: 'normal'
             });
           }
           this.audio.playLaser();
           this.screenShake = 10;
         });
       } else {
-        const ringCount = 14;
+        const ringCount = isFinal ? 10 : 14;
         const gap = Math.floor(Math.random() * ringCount);
         const r = 240;
         for (let i = 0; i < ringCount; i++) {
@@ -3868,7 +3896,7 @@ class BossGame {
           this.bossBullets.push({
             x: sx, y: sy,
             vx: Math.cos(toP) * 3.9, vy: Math.sin(toP) * 3.9,
-            radius: 8, color: '#ffffff', glow: '#b0bec5', type: 'normal'
+            radius: 8, color: '#ffffff', glow: '#b0bec5', bouncesLeft: bounce, type: 'normal'
           });
         }
       }
@@ -3878,6 +3906,29 @@ class BossGame {
   // ============================================================================
   // SURVEILLANCE CAMERAS (2페이즈부터 소환되는 초소형 감시 카메라)
   // ============================================================================
+  pointToSegmentDist(px, py, x1, y1, x2, y2) {
+    const ldx = x2 - x1;
+    const ldy = y2 - y1;
+    const lenSq = ldx * ldx + ldy * ldy || 1;
+    const t = Math.max(0, Math.min(1, ((px - x1) * ldx + (py - y1) * ldy) / lenSq));
+    return Math.hypot(px - (x1 + t * ldx), py - (y1 + t * ldy));
+  }
+
+  computeReflectedRay(ox, oy, angle) {
+    let dx = Math.cos(angle);
+    let dy = Math.sin(angle);
+    if (Math.abs(dx) < 1e-5) dx = 1e-5;
+    if (Math.abs(dy) < 1e-5) dy = 1e-5;
+    const tx = dx > 0 ? (this.width - ox) / dx : -ox / dx;
+    const ty = dy > 0 ? (this.height - oy) / dy : -oy / dy;
+    const tHit = Math.max(10, Math.min(tx, ty));
+    const hx = ox + dx * tHit;
+    const hy = oy + dy * tHit;
+    const rdx = tx <= ty ? -dx : dx;
+    const rdy = ty < tx ? -dy : dy;
+    return { hx, hy, ex: hx + rdx * 1400, ey: hy + rdy * 1400 };
+  }
+
   spawnSurveillanceCamera(targetX, targetY) {
     this.surveillanceCameras.push({
       x: this.boss.x,
@@ -3887,7 +3938,8 @@ class BossGame {
       state: 'SPAWN',
       timer: 0,
       aimAngle: 0,
-      lockedAngle: 0
+      lockedAngle: 0,
+      reflect: this.phase === 6 && !!this.perfectFinalMode
     });
   }
 
@@ -4882,18 +4934,27 @@ class BossGame {
           this.screenShake = 6;
         }
       } else if (cam.state === 'FIRE') {
-        // Laser hit detection
-        const dx = Math.cos(cam.lockedAngle);
-        const dy = Math.sin(cam.lockedAngle);
-        const vx = this.player.x - cam.x;
-        const vy = this.player.y - cam.y;
-        const t = vx * dx + vy * dy;
+        // Laser hit detection (supports 1-bounce reflected ray when cam.reflect is true)
+        let isHit = false;
+        if (cam.reflect) {
+          const ray = this.computeReflectedRay(cam.x, cam.y, cam.lockedAngle);
+          const d1 = this.pointToSegmentDist(this.player.x, this.player.y, cam.x, cam.y, ray.hx, ray.hy);
+          const d2 = this.pointToSegmentDist(this.player.x, this.player.y, ray.hx, ray.hy, ray.ex, ray.ey);
+          isHit = Math.min(d1, d2) <= 26;
+        } else {
+          const dx = Math.cos(cam.lockedAngle);
+          const dy = Math.sin(cam.lockedAngle);
+          const vx = this.player.x - cam.x;
+          const vy = this.player.y - cam.y;
+          const t = vx * dx + vy * dy;
+          if (t > 0 && t < 1500) {
+            const cx = cam.x + dx * t;
+            const cy = cam.y + dy * t;
+            isHit = ((this.player.x - cx) ** 2 + (this.player.y - cy) ** 2) <= 28 ** 2;
+          }
+        }
 
-        if (t > 0 && t < 1500) {
-          const cx = cam.x + dx * t;
-          const cy = cam.y + dy * t;
-          const distSq = (this.player.x - cx) ** 2 + (this.player.y - cy) ** 2;
-          if (distSq <= 28 ** 2) {
+        if (isHit) {
             if (this.player.isParrying) {
               if (cam.timer % 6 === 0) {
                 this.audio.playParry();
@@ -4919,7 +4980,6 @@ class BossGame {
             } else if (!this.player.isInvulnerable && !(this.difficulty === 'CHEAT' && this.cheatExam.inspectState === 'CHECK')) {
               this.playerTakeDamage(0.75);
               this.screenShake = 3;
-            }
           }
         }
 
@@ -5004,35 +5064,38 @@ class BossGame {
         this.ctx.save();
         this.ctx.strokeStyle = '#ff1744';
         this.ctx.lineWidth = 2.5;
-        this.ctx.shadowColor = '#ff5252';
-        // shadowBlur removed for 60fps
         this.ctx.beginPath();
         this.ctx.moveTo(cam.x, cam.y);
-        this.ctx.lineTo(cam.x + Math.cos(cam.lockedAngle) * 1200, cam.y + Math.sin(cam.lockedAngle) * 1200);
+        if (cam.reflect) {
+          const ray = this.computeReflectedRay(cam.x, cam.y, cam.lockedAngle);
+          this.ctx.lineTo(ray.hx, ray.hy);
+          this.ctx.lineTo(ray.ex, ray.ey);
+        } else {
+          this.ctx.lineTo(cam.x + Math.cos(cam.lockedAngle) * 1200, cam.y + Math.sin(cam.lockedAngle) * 1200);
+        }
         this.ctx.stroke();
         this.ctx.restore();
       }
 
       // 3. FIRE Laser Beam
       if (cam.state === 'FIRE') {
-        const lx = cam.x + Math.cos(cam.lockedAngle) * 1400;
-        const ly = cam.y + Math.sin(cam.lockedAngle) * 1400;
-
         this.ctx.save();
-        this.ctx.strokeStyle = this.phase === 4 ? 'rgba(224, 64, 251, 0.85)' : 'rgba(255, 23, 68, 0.85)';
+        this.ctx.strokeStyle = cam.reflect ? 'rgba(255, 82, 82, 0.88)' : (this.phase === 4 ? 'rgba(224, 64, 251, 0.85)' : 'rgba(255, 23, 68, 0.85)');
         this.ctx.lineWidth = 14;
-        this.ctx.shadowColor = this.phase === 4 ? '#d500f9' : '#ff1744';
-        // shadowBlur removed for 60fps
         this.ctx.beginPath();
         this.ctx.moveTo(cam.x, cam.y);
-        this.ctx.lineTo(lx, ly);
+        if (cam.reflect) {
+          const ray = this.computeReflectedRay(cam.x, cam.y, cam.lockedAngle);
+          this.ctx.lineTo(ray.hx, ray.hy);
+          this.ctx.lineTo(ray.ex, ray.ey);
+        } else {
+          this.ctx.lineTo(cam.x + Math.cos(cam.lockedAngle) * 1400, cam.y + Math.sin(cam.lockedAngle) * 1400);
+        }
         this.ctx.stroke();
 
         this.ctx.strokeStyle = '#ffffff';
         this.ctx.lineWidth = 5;
-        this.ctx.beginPath();
-        this.ctx.moveTo(cam.x, cam.y);
-        this.ctx.lineTo(lx, ly);
+        this.ctx.stroke();
         this.ctx.stroke();
         this.ctx.restore();
       }
@@ -6012,7 +6075,7 @@ class BossGame {
       this.hideAllCutscenes();
       layer.classList.add('active');
       fbStage.style.display = 'flex';
-      fbImg.src = 'assets/flashback_1.jpg';
+      fbImg.src = 'assets/perfect_reading/flashback_1.jpg';
       fbImg.classList.remove('zooming');
       void fbImg.offsetWidth;
       fbImg.classList.add('zooming');
@@ -6041,7 +6104,7 @@ class BossGame {
         this.screenShake = 18;
         this.audio.playHeartBeat();
         fbMock.innerHTML = '';
-        fbImg.src = 'assets/flashback_2.jpg';
+        fbImg.src = 'assets/perfect_reading/flashback_2.jpg';
         fbSub.innerText = '“더 이상은 못 참아… 그 잘난 ‘궁극기’부터 부숴주지.”';
       }
     }, 3200);
@@ -6667,7 +6730,27 @@ class BossGame {
         }
       }
     } else if (this.phase === 6) {
+      // Phase 6: 50% HP Final Reading Desperation Trigger (no refill, final boss escalation!)
+      if (b.hp <= b.maxHp * 0.5 && b.hp > 0 && !this.perfectFinalMode) {
+        this.perfectFinalMode = true;
+        this.perfectFocus.cooldown = Math.min(this.perfectFocus.cooldown, 660);
+        this.screenShake = 24;
+        this.triggerFlash(0.65);
+        this.audio.playBrainAccelRoar();
+        this.createShockwave(b.x, b.y, '#ff1744', 440, 14);
+        this.createShockwave(b.x, b.y, '#ffffff', 300, 10);
+        this.addPopupText(b.x, b.y - 90, '📖 『최종 독해 : 절대 명제 전개!!』', '#ff8a80', 30);
+        const badge = document.getElementById('boss-badge');
+        if (badge) {
+          badge.innerText = 'FINAL: 퍼팩트 리딩 (최종 독해)';
+          badge.style.borderColor = '#ff5252';
+          badge.style.color = '#ff8a80';
+        }
+        document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #ff5252 0%, #ffffff 50%, #80deea 100%)';
+      }
+
       // Phase 6: Perfect Reading Focus Stance & White-Silver Aura Sparks
+      const focusCd = this.perfectFinalMode ? 660 : 840;
       if (this.perfectFocus.kicking) {
         this.perfectFocus.kickTimer++;
         const frameDur = this.perfectFocus.kickFrame >= 4 ? 18 : 10;
@@ -6677,7 +6760,7 @@ class BossGame {
           if (this.perfectFocus.kickFrame > 4) {
             this.perfectFocus.kicking = false;
             this.perfectFocus.active = false;
-            this.perfectFocus.cooldown = 840;
+            this.perfectFocus.cooldown = focusCd;
           }
         }
       } else {
@@ -6685,7 +6768,7 @@ class BossGame {
           this.perfectFocus.timer--;
           if (this.perfectFocus.timer <= 0) {
             this.perfectFocus.active = false;
-            this.perfectFocus.cooldown = 840;
+            this.perfectFocus.cooldown = focusCd;
             // 4. Focus patience heal reward (+8 HP)
             this.player.hp = Math.min(this.player.maxHp, this.player.hp + 8);
             this.addPopupText(this.player.x, this.player.y - 32, '🧘 집중 인내 성공! +8 HP', '#69f0ae', 20);
@@ -6970,6 +7053,20 @@ class BossGame {
         }
       }
 
+      // 1-Bounce Wall Ricochet (for Final Reading bullets with bouncesLeft > 0)
+      if (bb.bouncesLeft > 0) {
+        let bounced = false;
+        if (bb.x <= 8) { bb.x = 8; bb.vx = Math.abs(bb.vx); bounced = true; }
+        else if (bb.x >= this.width - 8) { bb.x = this.width - 8; bb.vx = -Math.abs(bb.vx); bounced = true; }
+        if (bb.y <= 8) { bb.y = 8; bb.vy = Math.abs(bb.vy); bounced = true; }
+        else if (bb.y >= this.height - 8) { bb.y = this.height - 8; bb.vy = -Math.abs(bb.vy); bounced = true; }
+        if (bounced) {
+          bb.bouncesLeft--;
+          bb.color = '#ff8a80';
+          bb.glow = '#ffffff';
+        }
+      }
+
       // Out of bounds
       if (bb.x < -60 || bb.x > this.width + 60 || bb.y < -60 || bb.y > this.height + 60) {
         this.bossBullets.splice(i, 1);
@@ -7047,33 +7144,51 @@ class BossGame {
     const p = this.player;
     const b = this.boss;
 
-    // 1. Trigger next special Phase 6 pattern every ~200 frames
+    // 1. Trigger next special Phase 6 pattern every ~200 frames (faster in Final Mode)
     pe.patternCooldown--;
     if (pe.patternCooldown <= 0) {
-      pe.patternCooldown = 200;
-      const pick = Math.floor(Math.random() * 5);
+      pe.patternCooldown = this.perfectFinalMode ? 175 : 200;
+      const pickCount = this.perfectFinalMode ? 6 : 5;
+      const pick = Math.floor(Math.random() * pickCount);
 
-      if (pick === 0 && pe.passageWalls.length < 2) {
+      if (pick === 5 && !pe.finalSplitZone) {
+        // ① 최종 논증: 정답 소거 (3 vertical lanes, 2 explode, 1 safe lane heals +10 HP)
+        const safeLane = Math.floor(Math.random() * 3);
+        pe.finalSplitZone = { safeLane, timer: 132 }; // 2.2s
+        this.addPopupText(this.width / 2, this.height * 0.25, `⚖️ 최종 논증! ${safeLane + 1}번 정답 구역으로 대시!`, '#ff8a80', 24);
+      } else if (pick === 0 && pe.passageWalls.length < 2) {
         // 📖 지문 전격 해체 (Horizontal passage wall with 1 safe gap)
         const gapW = 135;
         const gapX = 80 + Math.random() * Math.max(80, this.width - 160 - gapW);
         pe.passageWalls.push({ y: -24, h: 28, vy: 4.1, gapX, gapW, hitCd: 0, passedHeal: false });
         this.addPopupText(b.x, b.y - 65, '📖 지문 전격 해체! 빈칸으로 통과!', '#ffffff', 22);
       } else if (pick === 1 && pe.slashLines.length === 0) {
-        // 🕸️ 인과관계 거미줄 (5 warning lines across arena -> fast slash)
-        for (let i = 0; i < 5; i++) {
-          const horizontal = i % 2 === 0;
-          if (horizontal) {
-            const y1 = this.height * (0.25 + Math.random() * 0.6);
-            const y2 = this.height * (0.25 + Math.random() * 0.6);
-            pe.slashLines.push({ x1: 0, y1, x2: this.width, y2, warnTimer: 65, fireTimer: 14, hit: false });
-          } else {
-            const x1 = this.width * (0.15 + Math.random() * 0.7);
-            const x2 = this.width * (0.15 + Math.random() * 0.7);
-            pe.slashLines.push({ x1, y1: 0, x2, y2: this.height, warnTimer: 65, fireTimer: 14, hit: false });
+        if (this.perfectFinalMode) {
+          // ② 8방향 X/+ 대참격 (centered around player)
+          const cx = p.x, cy = p.y;
+          for (let i = 0; i < 4; i++) {
+            const ang = (Math.PI * i) / 4;
+            const dx = Math.cos(ang) * 1400;
+            const dy = Math.sin(ang) * 1400;
+            pe.slashLines.push({ x1: cx - dx, y1: cy - dy, x2: cx + dx, y2: cy + dy, warnTimer: 72, fireTimer: 14, hit: false });
           }
+          this.addPopupText(this.width / 2, this.height * 0.25, '🕸️ X/+ 8방향 대참격!!', '#ff8a80', 24);
+        } else {
+          // 🕸️ 인과관계 거미줄 (5 warning lines across arena -> fast slash)
+          for (let i = 0; i < 5; i++) {
+            const horizontal = i % 2 === 0;
+            if (horizontal) {
+              const y1 = this.height * (0.25 + Math.random() * 0.6);
+              const y2 = this.height * (0.25 + Math.random() * 0.6);
+              pe.slashLines.push({ x1: 0, y1, x2: this.width, y2, warnTimer: 65, fireTimer: 14, hit: false });
+            } else {
+              const x1 = this.width * (0.15 + Math.random() * 0.7);
+              const x2 = this.width * (0.15 + Math.random() * 0.7);
+              pe.slashLines.push({ x1, y1: 0, x2, y2: this.height, warnTimer: 65, fireTimer: 14, hit: false });
+            }
+          }
+          this.addPopupText(this.width / 2, this.height * 0.25, '🕸️ 인과관계 거미줄! 예고선 회피!', '#e0f7fa', 22);
         }
-        this.addPopupText(this.width / 2, this.height * 0.25, '🕸️ 인과관계 거미줄! 예고선 회피!', '#e0f7fa', 22);
       } else if (pick === 2 && !pe.contextFog) {
         // 👁️ 문맥 강제 이동 (White fog everywhere except 1 safe zone)
         const sx = Math.max(130, Math.min(this.width - 130, 120 + Math.random() * (this.width - 240)));
@@ -7081,9 +7196,19 @@ class BossGame {
         pe.contextFog = { x: sx, y: sy, radius: 105, timer: 165 };
         this.addPopupText(sx, sy - 115, '👁️ 문맥 강제 이동! 정답 구역으로 대시!', '#80deea', 22);
       } else if (pick === 3 && pe.chainLeft <= 0) {
-        // ⚡ 연쇄 지문 폭발 (3x player-chasing lightning)
+        // ③ 연쇄 지문 폭발 (+ 8방향 도탄 회전탄 in Final Mode!)
         pe.chainLeft = 3;
         pe.chainTimer = 1;
+        if (this.perfectFinalMode && this.bossBullets.length < 150) {
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 * k) / 8 + this.time * 0.05;
+            this.bossBullets.push({
+              x: b.x, y: b.y + b.hoverHeight,
+              vx: Math.cos(a) * 5.2, vy: Math.sin(a) * 5.2,
+              radius: 9, color: '#ffffff', glow: '#ff8a80', bouncesLeft: 1, type: 'normal'
+            });
+          }
+        }
         this.addPopupText(p.x, p.y - 45, '⚡ 연쇄 지문 낙뢰 추격!', '#ffd700', 22);
       } else if (pe.clones.length === 0) {
         // 💠 절대 지성 분신 (2 translucent white clones firing cross volleys)
@@ -7142,6 +7267,26 @@ class BossGame {
         }
         sl.fireTimer--;
         if (sl.fireTimer <= 0) pe.slashLines.splice(i, 1);
+      }
+    }
+
+    // Update Final Split Zone ("⚖️ 최종 논증: 정답 소거")
+    if (pe.finalSplitZone) {
+      const fz = pe.finalSplitZone;
+      fz.timer--;
+      if (fz.timer <= 0) {
+        const laneW = this.width / 3;
+        const playerLane = Math.max(0, Math.min(2, Math.floor(p.x / laneW)));
+        this.audio.playExplosion();
+        this.screenShake = Math.max(this.screenShake, 18);
+        this.triggerFlash(0.45);
+        if (playerLane !== fz.safeLane && !p.isInvulnerable) {
+          this.playerTakeDamage(20);
+        } else {
+          p.hp = Math.min(p.maxHp, p.hp + 10);
+          this.addPopupText(p.x, p.y - 32, '✓ 최종 정답 생존! +10 HP', '#69f0ae', 20);
+        }
+        pe.finalSplitZone = null;
       }
     }
 
@@ -7621,7 +7766,27 @@ class BossGame {
     const pe = this.perfectEffects;
     ctx.save();
 
-    // 2. Context Fog ("👁️ 문맥 강제 이동")
+    // 2. Final Split Zone ("⚖️ 최종 논증: 정답 소거")
+    if (pe.finalSplitZone) {
+      const fz = pe.finalSplitZone;
+      const laneW = this.width / 3;
+      ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < 3; i++) {
+        const lx = i * laneW;
+        const isSafe = i === fz.safeLane;
+        ctx.fillStyle = isSafe ? 'rgba(0, 230, 118, 0.14)' : 'rgba(255, 23, 68, 0.18)';
+        ctx.fillRect(lx, 0, laneW, this.height);
+        ctx.strokeStyle = isSafe ? '#69f0ae' : '#ff5252';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(lx, 0, laneW, this.height);
+        ctx.fillStyle = isSafe ? '#69f0ae' : '#ff8a80';
+        ctx.fillText(isSafe ? `✓ ${i + 1}번 정답` : `✕ 소거 (${(fz.timer / 60).toFixed(1)}s)`, lx + laneW / 2, this.height * 0.52);
+      }
+    }
+
+    // 2b. Context Fog ("👁️ 문맥 강제 이동")
     if (pe.contextFog) {
       const cf = pe.contextFog;
       // Draw safe circle clearly + dim outer danger border
@@ -7749,6 +7914,13 @@ class BossGame {
       grad.addColorStop(0.5, 'rgba(0, 229, 255, 0.06)');
       grad.addColorStop(1, 'transparent');
       this.ctx.fillStyle = grad;
+      this.ctx.fillRect(0, 0, this.width, this.height);
+    }
+
+    // Phase 6 Final Mode (50% HP): Subtle Platinum-Crimson Tension Pulse
+    if (this.phase === 6 && this.perfectFinalMode) {
+      const pPulse = 0.06 + Math.sin(this.time * 0.1) * 0.03;
+      this.ctx.fillStyle = `rgba(255, 60, 80, ${pPulse})`;
       this.ctx.fillRect(0, 0, this.width, this.height);
     }
 
