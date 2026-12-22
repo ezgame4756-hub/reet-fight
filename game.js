@@ -1160,7 +1160,10 @@ class BossGame {
     // Game States: 'MENU', 'PLAYING', 'PAUSED', 'CUTSCENE', 'GAMEOVER', 'VICTORY'
     this.state = 'MENU';
     this.phase = 1; // 1: 통상, 2: 브레인 악셀 (50% HP), 3: 하트 악셀 (부활)
-    this.difficulty = 'NORMAL'; // 'NORMAL' or 'HARD'
+    // 보스마다 난이도를 별도로 보관한다. 현재 공개된 리트냥이는 NORMAL만 열려 있다.
+    this.selectedBossId = 'leet-cat';
+    this.bossDifficulties = { 'leet-cat': 'NORMAL', 'coming-soon': 'NORMAL' };
+    this.difficulty = this.bossDifficulties[this.selectedBossId];
     this.battleStartTime = 0;
     this.battlePlayFrames = 0; // Fair game ticks counter (60 ticks = 1 sec, immune to frame drops)
     this.stats = { parries: 0 };
@@ -1601,6 +1604,7 @@ class BossGame {
             diffHoldTimer = null;
             diffLongPressTriggered = true;
             this.difficulty = 'LEET_PLUS';
+            this.bossDifficulties[this.selectedBossId] = this.difficulty;
             document.getElementById('diff-text').innerText = '난이도: LEET 시험? (HIDDEN)';
             document.getElementById('diff-text').style.color = '#ff4081';
             this.audio.init();
@@ -1624,21 +1628,25 @@ class BossGame {
         }
         if (this.difficulty === 'NORMAL') {
           this.difficulty = 'HARD';
+          this.bossDifficulties[this.selectedBossId] = this.difficulty;
           document.getElementById('diff-text').innerText = '난이도: 불수능 (HARD)';
           document.getElementById('diff-text').style.color = '#ff3d00';
           this.addPopupText(this.width / 2, this.height * 0.4, "🔥 불수능 모드 활성화! 보스 HP & 난이도 증가!", "#ff3d00", 22);
         } else if (this.difficulty === 'HARD') {
           this.difficulty = 'LEET';
+          this.bossDifficulties[this.selectedBossId] = this.difficulty;
           document.getElementById('diff-text').innerText = '난이도: LEET 시험 (LEET)';
           document.getElementById('diff-text').style.color = '#ffd700';
           this.addPopupText(this.width / 2, this.height * 0.4, "⚡👑 LEET 시험 모드 활성화! 보스 HP +50% & 5페이즈 브레인 풀악셀!", "#ffd700", 22);
         } else if (this.difficulty === 'LEET' || this.difficulty === 'LEET_PLUS') {
           this.difficulty = 'CHEAT';
+          this.bossDifficulties[this.selectedBossId] = this.difficulty;
           document.getElementById('diff-text').innerText = '난이도: 부정 시험 (CHEAT)';
           document.getElementById('diff-text').style.color = '#ff1744';
           this.addPopupText(this.width / 2, this.height * 0.4, "🚨 부정 시험 모드! 감독관의 눈을 피하라!", "#ff1744", 22);
         } else {
           this.difficulty = 'NORMAL';
+          this.bossDifficulties[this.selectedBossId] = this.difficulty;
           document.getElementById('diff-text').innerText = '난이도: 보통 (NORMAL)';
           document.getElementById('diff-text').style.color = '#cfd8dc';
           this.addPopupText(this.width / 2, this.height * 0.4, "평가원 표준 난이도 (보통)", "#00e5ff", 20);
@@ -2137,6 +2145,47 @@ class BossGame {
     if (soundIcon) soundIcon.innerText = this.audio.isMuted ? '🔇' : '🔊';
     if (soundText) soundText.innerText = this.audio.isMuted ? '사운드: OFF' : '사운드: ON';
 
+    // Boss carousel: locked bosses remain visible, but cannot be selected or launched.
+    document.querySelectorAll('.boss-card').forEach(card => {
+      card.addEventListener('click', () => {
+        if (card.classList.contains('locked')) return;
+        this.selectedBossId = card.dataset.bossId;
+        this.difficulty = this.bossDifficulties[this.selectedBossId] || 'NORMAL';
+        document.querySelectorAll('.boss-card').forEach(item => item.classList.toggle('selected', item === card));
+        const diffText = document.getElementById('diff-text');
+        const difficultyLabels = {
+          NORMAL: '난이도: 보통 (NORMAL)', HARD: '난이도: 불수능 (HARD)',
+          LEET: '난이도: LEET 시험 (LEET)', LEET_PLUS: '난이도: LEET 시험? (HIDDEN)',
+          CHEAT: '난이도: 부정 시험 (CHEAT)'
+        };
+        if (diffText) diffText.innerText = difficultyLabels[this.difficulty] || difficultyLabels.NORMAL;
+      });
+    });
+
+    // Touch, trackpad, mouse drag, and buttons all move the same carousel.
+    const carousel = document.getElementById('boss-carousel');
+    const moveCarousel = (direction) => carousel?.scrollBy({ left: direction * 288, behavior: 'smooth' });
+    document.getElementById('boss-carousel-prev')?.addEventListener('click', () => moveCarousel(-1));
+    document.getElementById('boss-carousel-next')?.addEventListener('click', () => moveCarousel(1));
+    if (carousel) {
+      let dragging = false;
+      let startX = 0;
+      let startScroll = 0;
+      carousel.addEventListener('pointerdown', (event) => {
+        dragging = true;
+        startX = event.clientX;
+        startScroll = carousel.scrollLeft;
+        carousel.setPointerCapture(event.pointerId);
+      });
+      carousel.addEventListener('pointermove', (event) => {
+        if (!dragging) return;
+        carousel.scrollLeft = startScroll - (event.clientX - startX);
+      });
+      const endDrag = () => { dragging = false; };
+      carousel.addEventListener('pointerup', endDrag);
+      carousel.addEventListener('pointercancel', endDrag);
+    }
+
     // Patch Notes Modal (show on load unless dismissed)
     const patchModal = document.getElementById('patch-notes-modal');
     if (patchModal) {
@@ -2561,6 +2610,8 @@ class BossGame {
   }
 
   startGame() {
+    // Difficulty is intentionally isolated by boss; no selection can inherit another boss's setting.
+    this.difficulty = this.bossDifficulties[this.selectedBossId] || 'NORMAL';
     document.getElementById('main-menu').style.display = 'none';
     document.getElementById('defeat-modal').style.display = 'none';
     document.getElementById('victory-modal').style.display = 'none';
@@ -2760,12 +2811,10 @@ class BossGame {
     this.targetCameraFocusY = this.height / 2;
 
     // Reset HUD
-    const isCheat = this.difficulty === 'CHEAT';
-    const isLeetPlus = this.difficulty === 'LEET_PLUS';
-    document.getElementById('boss-name-text').innerText = isLeetPlus ? '리트냥이 (LEET? · 초월 시험)' : (isCheat ? '리트냥이 (부정 시험)' : (isHard ? '리트냥이 (불수능 모드)' : '리트냥이 (LEET 만점자)'));
-    document.getElementById('boss-badge').innerText = isLeetPlus ? 'PHASE 1: LEET? 통상' : (isCheat ? '부정 시험: PHASE 1 (통상)' : 'PHASE 1: 통상 모드');
-    document.getElementById('boss-badge').style.borderColor = isLeetPlus ? '#ff4081' : (isCheat ? '#ff1744' : 'rgba(255, 255, 255, 0.3)');
-    document.getElementById('boss-badge').style.color = isLeetPlus ? '#ff4081' : (isCheat ? '#ff1744' : '#fff');
+    document.getElementById('boss-name-text').innerText = '리트냥이 (LEET 만점자)';
+    document.getElementById('boss-badge').innerText = 'PHASE 1: 통상 모드';
+    document.getElementById('boss-badge').style.borderColor = 'rgba(255, 255, 255, 0.3)';
+    document.getElementById('boss-badge').style.color = '#fff';
     document.getElementById('boss-badge').style.textShadow = 'none';
     document.getElementById('boss-hp-fill').style.background = 'linear-gradient(90deg, #9c27b0, #e91e63, #ff5722)';
 

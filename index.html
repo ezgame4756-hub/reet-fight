@@ -380,21 +380,30 @@
       <div class="menu-quote">"두 개의 악셀을 활성화한 리트냥이는 최강이다"</div>
     </div>
     
-    <!-- BOSS PREVIEW SHOWCASE -->
-    <div class="portraits-preview">
-      <div class="preview-card" data-phase="1">
-        <img src="assets/boss/boss_fullbody.png" alt="1페이즈 통상 리트냥이">
-        <span class="preview-label">통상 폼 (LEET 만점자)</span>
+    <!-- BOSS SELECT: 좌우로 밀어서 보스를 고릅니다. -->
+    <section class="boss-select" aria-label="보스 선택">
+      <div class="boss-select-hint">← 좌우로 슬라이드해서 보스 선택 →</div>
+      <div class="boss-carousel-wrap">
+        <button class="boss-carousel-arrow prev" id="boss-carousel-prev" type="button" aria-label="이전 보스">‹</button>
+        <div class="boss-carousel" id="boss-carousel">
+        <article class="boss-card selected" data-boss-id="leet-cat" aria-label="리트냥이 선택됨">
+          <div class="boss-card-art">
+            <img src="assets/boss/boss_fullbody.png" alt="리트냥이 통상 폼">
+          </div>
+          <h2>리트냥이</h2>
+          <p>LEET 만점자 · 통상 폼</p>
+          <span class="boss-card-status">선택됨</span>
+        </article>
+        <article class="boss-card locked" data-boss-id="coming-soon" aria-label="새 보스, 준비 중" aria-disabled="true">
+          <div class="boss-card-art boss-card-placeholder" aria-hidden="true">?</div>
+          <h2>새로운 보스</h2>
+          <p>정체불명</p>
+          <span class="boss-card-status">COMING SOON</span>
+        </article>
+        </div>
+        <button class="boss-carousel-arrow next" id="boss-carousel-next" type="button" aria-label="다음 보스">›</button>
       </div>
-      <div class="preview-card highlight" data-phase="2">
-        <img src="assets/cutscenes/brain_accel_motion.webp" alt="2페이즈 브레인 악셀 라이브 모션">
-        <span class="preview-label">각성 폼 (브레인 악셀)</span>
-      </div>
-      <div class="preview-card" data-phase="3">
-        <img src="assets/cutscenes/heart_accel_motion.webp" alt="3페이즈 듀얼 악셀 라이브 모션">
-        <span class="preview-label">최강 폼 (듀얼 악셀)</span>
-      </div>
-    </div>
+    </section>
 
     <!-- MAIN MENU BUTTON LIST -->
     <div class="menu-buttons-group">
@@ -409,9 +418,9 @@
       </button>
       
       <div class="menu-sub-buttons">
-        <button id="menu-btn-diff" class="menu-btn secondary">
+        <button id="menu-btn-diff" class="menu-btn secondary" title="리트냥이 난이도 선택">
           <span class="btn-icon">⚙️</span>
-          <span class="btn-text" id="diff-text">난이도: 보통</span>
+          <span class="btn-text" id="diff-text">난이도: 보통 (NORMAL)</span>
         </button>
         <button id="menu-btn-autoaim" class="menu-btn secondary" title="보스 자동 조준 모드 토글">
           <span class="btn-icon">🎯</span>
